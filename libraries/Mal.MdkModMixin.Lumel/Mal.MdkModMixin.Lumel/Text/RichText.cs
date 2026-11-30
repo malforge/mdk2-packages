@@ -173,6 +173,7 @@ namespace Lumel.Text
             LinkColor = text.LinkColor ?? Color.White;
             LinkBackground = text.LinkBackground;
             CodeBackground = text.CodeBackground;
+            CodeShape = text.CodeShape ?? BoxShape.Rectangle;
             CodePadding = text.CodePadding ?? default(Thickness);
             LinkUnderlineThickness = text.LinkUnderlineThickness ?? 0f;
             UnderlineOffset = text.UnderlineOffset ?? 0.85f;
@@ -557,6 +558,10 @@ namespace Lumel.Text
         /// <remarks>Set by this text's looks.</remarks>
         public Color? CodeBackground { get; private set; }
 
+        /// <summary>Gets the shape of the box behind code.</summary>
+        /// <remarks>Set by this text's looks.</remarks>
+        public BoxShape CodeShape { get; private set; }
+
         /// <summary>
         ///     Gets how far the box behind code extends past its text on each side, in UI units; neighboring text stays
         ///     clear of it.
@@ -766,8 +771,12 @@ namespace Lumel.Text
             {
                 if (piece.Code && CodeBackground.HasValue)
                 {
-                    g.Fill(new RectangleF(room.X + piece.At.X - padding.Left, room.Y + piece.At.Y - padding.Top, piece.Box.X + padding.Horizontal,
-                        piece.Box.Y + padding.Vertical), CodeBackground.Value);
+                    var box = new RectangleF(room.X + piece.At.X - padding.Left, room.Y + piece.At.Y - padding.Top, piece.Box.X + padding.Horizontal,
+                        piece.Box.Y + padding.Vertical);
+                    if (CodeShape == BoxShape.Pill)
+                        g.FillPill(box, CodeBackground.Value);
+                    else
+                        g.Fill(box, CodeBackground.Value);
                 }
 
                 if (piece.Image != null)

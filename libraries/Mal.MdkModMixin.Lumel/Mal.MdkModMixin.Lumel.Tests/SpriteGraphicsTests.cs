@@ -87,4 +87,51 @@ public class SpriteGraphicsTests
 
         Assert.Equal(new[] { "SquareSimple", "Circle", "CircleHollow", "Grid" }, sprites.Select(s => s.Data));
     }
+
+    /// <summary>
+    ///     A pill is drawn as the panel's half circle turned to face left, a square between, and the half circle turned
+    ///     to face right, each end centered on the inner edge of its round.
+    /// </summary>
+    [Fact]
+    public void APillIsThePanelsHalfCirclesAroundASquare()
+    {
+        var sprites = new List<MySprite>();
+        var surface = new PanelSurface("White");
+        var graphics = new SpriteGraphics(surface, sprites, null!, () => 0);
+        graphics.Begin();
+
+        graphics.FillPill(new RectangleF(10f, 20f, 100f, 24f), Color.White);
+
+        var corner = (surface.TextureSize - surface.SurfaceSize) * 0.5f;
+        Assert.Equal(new[] { "SemiCircle", "SemiCircle", "SquareSimple" }, sprites.Select(s => s.Data));
+        Assert.Equal(-MathHelper.PiOver2, sprites[0].RotationOrScale);
+        Assert.Equal(MathHelper.PiOver2, sprites[1].RotationOrScale);
+        Assert.Equal(corner + new Vector2(22f, 32f), sprites[0].Position);
+        Assert.Equal(corner + new Vector2(98f, 32f), sprites[1].Position);
+        Assert.Equal(new Vector2(24f, 24f), sprites[0].Size);
+        Assert.Equal(corner + new Vector2(60f, 32f), sprites[2].Position);
+        Assert.Equal(new Vector2(76f, 24f), sprites[2].Size);
+    }
+
+    /// <summary>
+    ///     Maltek Mono, where the panel lacks it, is drawn in the game's own fixed-width face at its stand-in's share of
+    ///     the size, moved down, and measures a line as tall as the size asked for.
+    /// </summary>
+    [Fact]
+    public void MissingMaltekMonoIsDrawnInTheGamesFixedWidthFaceShrunk()
+    {
+        var sprites = new List<MySprite>();
+        var graphics = new SpriteGraphics(new PanelSurface("White", GameFonts.Monospace), sprites, null!, () => 0);
+        graphics.Begin();
+        var rule = GameFonts.StandInFor(GameFonts.MaltekMono)!;
+
+        graphics.DrawText(GameFonts.MaltekMono, "12", Vector2.Zero, 20f, Color.White);
+        graphics.DrawText(GameFonts.Monospace, "12", Vector2.Zero, 20f, Color.White);
+
+        Assert.Equal(GameFonts.Monospace, sprites[0].FontId);
+        Assert.Equal(sprites[1].RotationOrScale * rule.Scale, sprites[0].RotationOrScale, 3);
+        Assert.Equal(sprites[1].Position!.Value.Y + 20f * rule.Drop, sprites[0].Position!.Value.Y, 3);
+        Assert.Equal(graphics.MeasureText(GameFonts.Monospace, new StringBuilder("12"), 20f).Y,
+            graphics.MeasureText(GameFonts.MaltekMono, new StringBuilder("12"), 20f).Y, 3);
+    }
 }

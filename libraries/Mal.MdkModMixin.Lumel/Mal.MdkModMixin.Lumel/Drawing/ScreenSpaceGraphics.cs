@@ -48,13 +48,15 @@ namespace Lumel.Drawing
         readonly Dictionary<string, float> _lines = new Dictionary<string, float>();
         readonly Dictionary<string, float> _lifts = new Dictionary<string, float>();
         readonly Dictionary<string, string> _faces = new Dictionary<string, string>();
+        readonly Dictionary<string, FontStandIn> _standIns = new Dictionary<string, FontStandIn>();
 
-        // The fonts last drawn in, by reference, with the face drawn and its line and lift: a paragraph switches font at
-        // every bold or italic word, and each switch would otherwise hash the font's name three times, every frame.
+        // The fonts last drawn in, by reference, with the face drawn, its line, lift and shrink: a paragraph switches font
+        // at every bold or italic word, and each switch would otherwise hash the font's name three times, every frame.
         readonly string[] _recentFonts = new string[RecentFonts];
         readonly string[] _recentFaces = new string[RecentFonts];
         readonly float[] _recentLines = new float[RecentFonts];
         readonly float[] _recentLifts = new float[RecentFonts];
+        readonly float[] _recentShrinks = new float[RecentFonts];
         int _recentNext;
 
         readonly StringBuilder _nothing = new StringBuilder();
@@ -75,6 +77,8 @@ namespace Lumel.Drawing
         float _lastLine;
 
         float _lastLift;
+
+        float _lastShrink = 1f;
 
         float _fontScale = 1f;
 
@@ -244,7 +248,8 @@ namespace Lumel.Drawing
         public Vector2 MeasureText(string font, StringBuilder text, float size)
         {
             var scale = ScaleOf(font, size);
-            return _screenSpace.MeasureText(_lastFace, text, scale * _fontScale) / _scale;
+            var measured = _screenSpace.MeasureText(_lastFace, text, scale * _fontScale) / _scale;
+            return new Vector2(measured.X, measured.Y / _lastShrink);
         }
 
         /// <summary>Samples the safe area and clears any clip left over.</summary>
@@ -292,8 +297,8 @@ namespace Lumel.Drawing
         }
 
         /// <summary>
-        ///     Returns the scale that draws <paramref name="font" /> with lines <paramref name="size" /> tall, and
-        ///     records its face as the last face drawn.
+        ///     Returns the scale that draws <paramref name="font" /> at <paramref name="size" />, a stand-in at its own
+        ///     share of it, and records its face as the last face drawn.
         /// </summary>
         /// <remarks>Measured once per font.</remarks>
         float ScaleOf(string font, float size)
@@ -303,7 +308,8 @@ namespace Lumel.Drawing
                 _lastFont = font;
                 if (!Recall(font))
                 {
-                    var face = Face(font);
+                    FontStandIn standIn;
+                    var face = Face(font, out standIn);
                     float line;
                     if (!_lines.TryGetValue(font, out line))
                     {
@@ -311,24 +317,29 @@ namespace Lumel.Drawing
                         _lines[font] = line;
                     }
 
+                    // The game draws a face's bearing at the scale the face is drawn, and a stand-in's drop is a share
+                    // of the size asked for.
+                    var shrink = standIn?.Scale ?? 1f;
                     _lastFace = face;
                     _lastLine = line;
-                    _lastLift = Lift(face);
+                    _lastShrink = shrink;
+                    _lastLift = Lift(face) * shrink - (standIn?.Drop ?? 0f);
 
                     _recentFonts[_recentNext] = font;
                     _recentFaces[_recentNext] = face;
                     _recentLines[_recentNext] = _lastLine;
                     _recentLifts[_recentNext] = _lastLift;
+                    _recentShrinks[_recentNext] = _lastShrink;
                     _recentNext = (_recentNext + 1) % RecentFonts;
                 }
             }
 
-            return _lastLine > 0f ? size / _lastLine : 0f;
+            return _lastLine > 0f ? size * _lastShrink / _lastLine : 0f;
         }
 
         /// <summary>
-        ///     Takes the face, line and lift of <paramref name="font" /> from the fonts last drawn in, and returns true
-        ///     if it was one of them.
+        ///     Takes the face, line, lift and shrink of <paramref name="font" /> from the fonts last drawn in, and returns
+        ///     true if it was one of them.
         /// </summary>
         bool Recall(string font)
         {
@@ -340,6 +351,7 @@ namespace Lumel.Drawing
                 _lastFace = _recentFaces[i];
                 _lastLine = _recentLines[i];
                 _lastLift = _recentLifts[i];
+                _lastShrink = _recentShrinks[i];
                 return true;
             }
 
@@ -347,21 +359,36 @@ namespace Lumel.Drawing
         }
 
         /// <summary>
-        ///     Returns the face <paramref name="font" /> is drawn in: the font itself if the game has it, otherwise the
-        ///     game's own face.
+        ///     Returns the face <paramref name="font" /> is drawn in: the font itself if the game has it, otherwise its
+        ///     <paramref name="standIn" /> where it has one the game has, otherwise the game's own face.
         /// </summary>
         /// <remarks>Asked of the game once per font.</remarks>
-        string Face(string font)
+        string Face(string font, out FontStandIn standIn)
         {
+            standIn = null;
             if (font == null)
                 return null;
 
             string face;
             if (_faces.TryGetValue(font, out face))
+            {
+                _standIns.TryGetValue(font, out standIn);
                 return face;
+            }
 
-            face = _screenSpace.HasFont(font) ? font : GameFonts.Default;
+            if (_screenSpace.HasFont(font))
+                face = font;
+            else
+            {
+                standIn = GameFonts.StandInFor(font);
+                if (standIn != null && !_screenSpace.HasFont(standIn.Face))
+                    standIn = null;
+
+                face = standIn?.Face ?? GameFonts.Default;
+            }
+
             _faces[font] = face;
+            _standIns[font] = standIn;
             return face;
         }
 

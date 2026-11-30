@@ -1,4 +1,5 @@
 using VRageMath;
+using Lumel.Drawing;
 using Lumel.Styling;
 
 namespace Lumel.Text
@@ -14,6 +15,7 @@ namespace Lumel.Text
         float? _bulletSize;
         Thickness? _calloutPadding;
         Color? _codeBackground;
+        BoxShape? _codeShape;
         string _codeFont;
         Thickness? _codePadding;
         Color? _emphasisColor;
@@ -422,6 +424,17 @@ namespace Lumel.Text
             }
         }
 
+        /// <summary>Gets or sets the shape of the box behind code, or null to inherit it from the looks beneath.</summary>
+        public BoxShape? CodeShape
+        {
+            get { return _codeShape; }
+            set
+            {
+                _codeShape = value;
+                OnChanged();
+            }
+        }
+
         /// <summary>
         ///     Gets or sets how far the box behind code extends past its text on each side, or null to inherit it from
         ///     the looks beneath.
@@ -517,6 +530,7 @@ namespace Lumel.Text
             _linkColor = look._linkColor ?? _linkColor;
             _linkBackground = look._linkBackground ?? _linkBackground;
             _codeBackground = look._codeBackground ?? _codeBackground;
+            _codeShape = look._codeShape ?? _codeShape;
             _codePadding = look._codePadding ?? _codePadding;
             _linkUnderlineThickness = look._linkUnderlineThickness ?? _linkUnderlineThickness;
             _underlineOffset = look._underlineOffset ?? _underlineOffset;
@@ -558,6 +572,7 @@ namespace Lumel.Text
             _linkColor = null;
             _linkBackground = null;
             _codeBackground = null;
+            _codeShape = null;
             _codePadding = null;
             _linkUnderlineThickness = null;
             _underlineOffset = null;

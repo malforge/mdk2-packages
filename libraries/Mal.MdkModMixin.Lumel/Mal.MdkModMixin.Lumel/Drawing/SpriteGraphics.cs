@@ -24,6 +24,7 @@ namespace Lumel.Drawing
         readonly List<MySprite> _sprites;
         readonly Dictionary<string, float> _lines = new Dictionary<string, float>();
         readonly Dictionary<string, string> _faces = new Dictionary<string, string>();
+        readonly Dictionary<string, FontStandIn> _standIns = new Dictionary<string, FontStandIn>();
         readonly List<string> _drawable = new List<string>();
         readonly StringBuilder _letter = new StringBuilder("A");
         readonly ClipStack _clips = new ClipStack();
@@ -87,18 +88,22 @@ namespace Lumel.Drawing
         }
 
         /// <summary>
-        ///     Returns the face <paramref name="font" /> is drawn in: the font itself if the panel can draw it,
-        ///     otherwise the game's own face.
+        ///     Returns the face <paramref name="font" /> is drawn in: the font itself if the panel can draw it, otherwise
+        ///     its <paramref name="standIn" /> where it has one the panel can draw, otherwise the game's own face.
         /// </summary>
         /// <remarks>The panel is asked for the fonts it can draw once, and each font is looked up among them once.</remarks>
-        string Face(string font)
+        string Face(string font, out FontStandIn standIn)
         {
+            standIn = null;
             if (font == null)
                 return null;
 
             string face;
             if (_faces.TryGetValue(font, out face))
+            {
+                _standIns.TryGetValue(font, out standIn);
                 return face;
+            }
 
             if (!_drawableRead)
             {
@@ -106,8 +111,19 @@ namespace Lumel.Drawing
                 _drawableRead = true;
             }
 
-            face = _drawable.Contains(font) ? font : GameFonts.Default;
+            if (_drawable.Contains(font))
+                face = font;
+            else
+            {
+                standIn = GameFonts.StandInFor(font);
+                if (standIn != null && !_drawable.Contains(standIn.Face))
+                    standIn = null;
+
+                face = standIn?.Face ?? GameFonts.Default;
+            }
+
             _faces.Add(font, face);
+            _standIns.Add(font, standIn);
             return face;
         }
 
@@ -211,9 +227,16 @@ namespace Lumel.Drawing
         /// <inheritdoc />
         public void DrawText(string font, string text, Vector2 position, float size, Color color, TextAlign align)
         {
-            var face = Face(font);
+            FontStandIn standIn;
+            var face = Face(font, out standIn);
             if (face == null)
                 return;
+
+            if (standIn != null)
+            {
+                position.Y += size * standIn.Drop;
+                size *= standIn.Scale;
+            }
 
             var at = Placed(position);
             var scale = Scaled(size) / LineHeight(face);
@@ -224,12 +247,14 @@ namespace Lumel.Drawing
         /// <inheritdoc />
         public Vector2 MeasureText(string font, StringBuilder text, float size)
         {
-            var face = Face(font);
+            FontStandIn standIn;
+            var face = Face(font, out standIn);
             if (face == null)
                 return Vector2.Zero;
 
-            var scale = size / LineHeight(face);
-            return _surface.MeasureStringInPixels(text, face, scale);
+            var shrink = standIn?.Scale ?? 1f;
+            var measured = _surface.MeasureStringInPixels(text, face, size * shrink / LineHeight(face));
+            return new Vector2(measured.X, measured.Y / shrink);
         }
 
         /// <inheritdoc />

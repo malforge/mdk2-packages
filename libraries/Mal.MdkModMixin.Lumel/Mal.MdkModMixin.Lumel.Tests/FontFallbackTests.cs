@@ -1,3 +1,4 @@
+using Lumel.Drawing;
 using Lumel.Layout;
 using Lumel.Text;
 using Xunit;
@@ -30,5 +31,31 @@ public class FontFallbackTests
         easel.Draw(400f, 100f);
 
         Assert.Equal("White", easel.Written.Single().Font);
+    }
+
+    /// <summary>
+    ///     Maltek Mono, where its mod is missing, is drawn in the game's own fixed-width face at its stand-in's share of
+    ///     the size, moved down, in a line as tall as the size asked for.
+    /// </summary>
+    [Fact]
+    public void MissingMaltekMonoIsDrawnInTheGamesFixedWidthFaceShrunk()
+    {
+        var row = new HStack();
+        var easel = new Easel(row, 400f, 100f);
+        easel.MissingFonts.Add(GameFonts.MaltekMono);
+        var standIn = new Label { Base = { Font = GameFonts.MaltekMono }, Text = "Code" };
+        var plain = new Label { Base = { Font = GameFonts.Monospace }, Text = "Code" };
+        row.Children.Add(standIn);
+        row.Children.Add(plain);
+
+        easel.Draw(400f, 100f);
+
+        var drawn = easel.Written.ToList();
+        var rule = GameFonts.StandInFor(GameFonts.MaltekMono)!;
+        Assert.Equal(GameFonts.Monospace, drawn[0].Font);
+        Assert.Equal(plain.Bounds.Height, standIn.Bounds.Height);
+        Assert.Equal(drawn[1].Scale * rule.Scale, drawn[0].Scale, 3);
+        Assert.True(drawn[0].Position.Y > drawn[1].Position.Y, "the stand-in is not moved down");
+        Assert.Equal(plain.Bounds.Width * rule.Scale, standIn.Bounds.Width, 1f);
     }
 }

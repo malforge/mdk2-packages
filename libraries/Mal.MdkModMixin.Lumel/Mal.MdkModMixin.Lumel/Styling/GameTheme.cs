@@ -41,16 +41,19 @@ namespace Lumel.Styling
 
         /// <summary>
         ///     The style for rich text, in the same ink as a label: bold and italic in the game's faces from the font
-        ///     styles mod, spaced paragraphs, code on a faint white wash, and link underlines just under the text.
+        ///     styles mod, spaced paragraphs, code in Maltek Mono on a dark pill, and link underlines just under the text.
         /// </summary>
-        /// <remarks>Strong and emphasized words fall back to the game's own face where the font styles mod is not loaded.</remarks>
+        /// <remarks>
+        ///     Strong and emphasized words fall back to the game's own face where the font styles mod is not loaded, and
+        ///     code to the game's own fixed-width face where the Maltek Mono mod is not.
+        /// </remarks>
         public static readonly IStyle<RichText> RichText = new RichTextStyle
         {
             Base =
             {
                 Font = GameFonts.Default, FontSize = 20f, Color = GameColors.Ink, StrongFont = "SpaceEngineersBold", EmphasisFont = "SpaceEngineersItalic",
-                StrongEmphasisFont = "SpaceEngineersBoldItalic", BlockSpacing = 12f, CodeBackground = new Color(255, 255, 255, 10),
-                CodePadding = new Thickness(4f, -1f), UnderlineOffset = 0.85f
+                StrongEmphasisFont = "SpaceEngineersBoldItalic", BlockSpacing = 12f, CodeFont = GameFonts.MaltekMono, CodeBackground = new Color(0, 0, 0, 120),
+                CodeShape = BoxShape.Pill, CodePadding = new Thickness(8f, 2f), UnderlineOffset = 0.85f
             }
         };
 

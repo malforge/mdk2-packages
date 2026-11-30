@@ -1,3 +1,4 @@
+using Lumel.Drawing;
 using Lumel.Layout;
 using Lumel.Styling;
 using Lumel.Text;
@@ -140,6 +141,7 @@ public class RunLookTests
         var easel = Laid("Press `Open door` now", text =>
         {
             text.Base.CodeBackground = Wash;
+            text.Base.CodeShape = BoxShape.Rectangle;
             text.Base.CodePadding = new Thickness(4f, 0f, 8f, 0f);
         });
 
@@ -148,6 +150,33 @@ public class RunLookTests
 
         Assert.Equal(4f * easel.Pixels, code.Position.X - box.Destination.X, 1f);
         Assert.Equal(Word(easel, "now").Position.X, box.Destination.Right, 1f);
+    }
+
+    /// <summary>
+    ///     Code on a pill stands on half a disc at each end and a fill between them, together as wide as the box its
+    ///     padding gives it, with the word after it starting where the pill ends.
+    /// </summary>
+    [Fact]
+    public void CodeOnAPillHasRoundEndsAcrossItsBox()
+    {
+        var easel = Laid("Press `Open door` now", text =>
+        {
+            text.Base.CodeBackground = Wash;
+            text.Base.CodeShape = BoxShape.Pill;
+            text.Base.CodePadding = new Thickness(8f, 2f);
+        });
+
+        var code = Word(easel, "Open door");
+        var parts = easel.Sprites.Where(sprite => sprite.Color == Wash).OrderBy(sprite => sprite.Destination.X).ToList();
+
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(new Rectangle(0, 0, 64, 128), parts[0].Source);
+        Assert.Equal(new Rectangle(64, 0, 64, 128), parts[2].Source);
+        Assert.Equal(8f * easel.Pixels, code.Position.X - parts[0].Destination.X, 1f);
+        Assert.Equal(parts[0].Destination.Right, parts[1].Destination.X, 1f);
+        Assert.Equal(parts[1].Destination.Right, parts[2].Destination.X, 1f);
+        Assert.Equal(parts[0].Destination.Height / 2f, parts[0].Destination.Width, 1f);
+        Assert.Equal(Word(easel, "now").Position.X, parts[2].Destination.Right, 1f);
     }
 
     /// <summary>Code with no look of its own stands on nothing and takes no room beyond its words.</summary>
@@ -159,15 +188,20 @@ public class RunLookTests
         Assert.Empty(easel.Sprites);
     }
 
-    /// <summary>The game's look gives code a faint wash of white reaching four units past its words, and a link's underline a place just under them.</summary>
+    /// <summary>
+    ///     The game's look sets code in Maltek Mono on a dark pill reaching eight units past its words, and gives a
+    ///     link's underline a place just under them.
+    /// </summary>
     [Fact]
-    public void TheGamesLookGivesCodeAWashAndLinksAnUnderlinePlace()
+    public void TheGamesLookGivesCodeADarkPillAndLinksAnUnderlinePlace()
     {
         var text = new RichText { Style = GameTheme.RichText };
         text.Restyle();
 
-        Assert.Equal(new Color(255, 255, 255, 10), text.CodeBackground);
-        Assert.Equal(new Thickness(4f, -1f), text.CodePadding);
+        Assert.Equal(GameFonts.MaltekMono, text.CodeFont);
+        Assert.Equal(new Color(0, 0, 0, 120), text.CodeBackground);
+        Assert.Equal(BoxShape.Pill, text.CodeShape);
+        Assert.Equal(new Thickness(8f, 2f), text.CodePadding);
         Assert.Equal(0.85f, text.UnderlineOffset);
     }
 
