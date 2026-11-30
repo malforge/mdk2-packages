@@ -1,7 +1,7 @@
 # Mal.MdkModMixin.Lumel.Sim
 
 > [!NOTE]
-> **Version:** 1.0.0-beta.1  
+> **Version:** 1.0.0-beta.2  
 > **Authors:** Malware  
 > **Package:** `Mal.MdkModMixin.Lumel.Sim`
 > 
