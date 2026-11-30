@@ -1,0 +1,9 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="Mal.MdkModMixin.SprocketModSupport/Mal.MdkModMixin.SprocketModSupport.shproj" />
+  <Project Path="Mal.MdkModMixin.SprocketModSupport.Demo/Mal.MdkModMixin.SprocketModSupport.Demo.csproj">
+    <Platform Project="x64" />
+  </Project>
+</Solution>
