@@ -1,5 +1,6 @@
 using Lumel.Drawing;
 using Lumel.Layout;
+using Lumel.Sim;
 using Lumel.Text;
 using Xunit;
 
@@ -31,6 +32,27 @@ public class FontFallbackTests
         easel.Draw(400f, 100f);
 
         Assert.Equal("White", easel.Written.Single().Font);
+    }
+
+    /// <summary>The simulated screen has the game's own fonts and its mods', and lacks a font no mod declares.</summary>
+    [Fact]
+    public void TheSimulatedScreenHasOnlyTheFontsDeclared()
+    {
+        var has = new bool[3];
+
+        // A surface is a WPF element, made only on a single-threaded apartment.
+        var thread = new Thread(() =>
+        {
+            var device = new Surface(LumelContent.Instance).Device;
+            has[0] = device.HasFont(GameFonts.Default);
+            has[1] = device.HasFont(GameFonts.Monospace);
+            has[2] = device.HasFont(GameFonts.MaltekMono);
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Equal(new[] { true, true, false }, has);
     }
 
     /// <summary>

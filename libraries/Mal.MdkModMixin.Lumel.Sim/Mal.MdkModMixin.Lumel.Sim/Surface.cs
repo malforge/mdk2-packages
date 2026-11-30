@@ -149,7 +149,28 @@ namespace Lumel.Sim
             }
 
             _device.Fonts = fonts;
+            _device.LoadedFonts = LoadedFonts(content);
             Focusable = true;
+        }
+
+        /// <summary>
+        ///     Returns the fonts the game would have loaded: those its Data/Fonts.sbc declares and those of every mod in
+        ///     <paramref name="content" />, or null where the game's own list cannot be read.
+        /// </summary>
+        static ISet<string>? LoadedFonts(SimContent content)
+        {
+            var file = GameContent.Resolve(Path.Combine("Data", "Fonts.sbc"));
+            if (file == null)
+                return null;
+
+            var loaded = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var id in System.Xml.Linq.XDocument.Load(file).Descendants("SubtypeId"))
+                loaded.Add(id.Value.Trim());
+
+            foreach (var font in content.Fonts)
+                loaded.Add(font.Name);
+
+            return loaded;
         }
 
         /// <summary>

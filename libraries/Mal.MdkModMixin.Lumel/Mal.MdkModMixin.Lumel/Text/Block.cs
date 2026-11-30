@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Lumel.Text
 {
     /// <summary>
-    ///     One block of a document: a paragraph, heading, list item, rule, table, quote or callout, along with its
-    ///     runs.
+    ///     One block of a document: a paragraph, heading, list item, rule, table, block of code, quote or callout, along
+    ///     with its runs.
     /// </summary>
     /// <remarks>
     ///     A table's blocks are its rows, a row's blocks are its cells, and a quote's or a callout's blocks are what it holds;
@@ -114,6 +114,24 @@ namespace Lumel.Text
         public static Block Cell(bool isHeader, IEnumerable<Run> runs)
         {
             return new Block(BlockKind.Cell, 0, 0, isHeader, runs, null, null, null);
+        }
+
+        /// <summary>
+        ///     Creates a block of code from <paramref name="lines" />, each a run of code taken as written, with a break
+        ///     between each two.
+        /// </summary>
+        public static Block CodeBlock(IEnumerable<string> lines)
+        {
+            var runs = new List<Run>();
+            foreach (var line in lines)
+            {
+                if (runs.Count > 0)
+                    runs.Add(Run.Break);
+
+                runs.Add(new Run(line, RunKind.Code));
+            }
+
+            return new Block(BlockKind.CodeBlock, 0, 0, false, runs, null, null, null);
         }
 
         /// <summary>Creates a quote that holds <paramref name="blocks" />.</summary>

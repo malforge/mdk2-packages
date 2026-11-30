@@ -1,3 +1,7 @@
+- 1.0.0-beta.11
+  Fenced code blocks (``` or ~~~): lines taken as written on one box across the width (RichTextLook.CodeBlockPadding).
+  A code pill the line breaks is square where it breaks. RichText.TextWrapping: Trim shows the first line cut short with
+  an ellipsis, NoWrap runs on past the width.
 - 1.0.0-beta.10
   Code in rich text is set in Maltek Mono on a dark pill (RichTextLook.CodeShape), and a font the game has not loaded
   may have a stand-in drawn in its place: Maltek Mono's is the game's Monospace, shrunk to fit. Graphics fill a pill

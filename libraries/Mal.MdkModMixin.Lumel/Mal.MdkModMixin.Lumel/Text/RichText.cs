@@ -66,6 +66,14 @@ namespace Lumel.Text
         float? _tableColumnSpacing;
         Thickness? _calloutPadding;
         Thickness _codePadding;
+        const string Ellipsis = "…";
+
+        Thickness _codeBlockPadding;
+        TextWrapping _textWrapping = TextWrapping.Wrap;
+
+        // While a layout shows one line cut short: whether it is, and whether it has been cut, which ends it.
+        bool _trimming;
+        bool _cut;
         TextAlignment _textAlignment;
         Action<Link> _linkClicked;
         Link _pressed;
@@ -81,6 +89,7 @@ namespace Lumel.Text
         Link _pieceLink;
         Color? _pieceSpanInk;
         bool _pieceCode;
+        bool _pieceWrapped;
 
         bool _emphasized;
 
@@ -174,6 +183,7 @@ namespace Lumel.Text
             LinkBackground = text.LinkBackground;
             CodeBackground = text.CodeBackground;
             CodeShape = text.CodeShape ?? BoxShape.Rectangle;
+            CodeBlockPadding = text.CodeBlockPadding ?? default(Thickness);
             CodePadding = text.CodePadding ?? default(Thickness);
             LinkUnderlineThickness = text.LinkUnderlineThickness ?? 0f;
             UnderlineOffset = text.UnderlineOffset ?? 0.85f;
@@ -580,6 +590,21 @@ namespace Lumel.Text
             }
         }
 
+        /// <summary>Gets the room between the edge of a block of code's box and its lines, in UI units.</summary>
+        /// <remarks>Set by this text's looks.</remarks>
+        public Thickness CodeBlockPadding
+        {
+            get { return _codeBlockPadding; }
+            private set
+            {
+                if (_codeBlockPadding == value)
+                    return;
+
+                _codeBlockPadding = value;
+                Relayout();
+            }
+        }
+
         /// <summary>Gets the thickness of the underline under link text, in UI units, or 0 for none.</summary>
         /// <remarks>Set by this text's looks.</remarks>
         public float LinkUnderlineThickness { get; private set; }
@@ -774,7 +799,7 @@ namespace Lumel.Text
                     var box = new RectangleF(room.X + piece.At.X - padding.Left, room.Y + piece.At.Y - padding.Top, piece.Box.X + padding.Horizontal,
                         piece.Box.Y + padding.Vertical);
                     if (CodeShape == BoxShape.Pill)
-                        g.FillPill(box, CodeBackground.Value);
+                        g.FillPill(box, CodeBackground.Value, !piece.WrapsBefore, !piece.WrapsAfter);
                     else
                         g.Fill(box, CodeBackground.Value);
                 }
@@ -827,6 +852,8 @@ namespace Lumel.Text
                     return BulletColor;
                 case MarkKind.QuoteBar:
                     return QuoteBarColor;
+                case MarkKind.CodeBlock:
+                    return CodeBackground ?? default(Color);
                 default:
                     return RuleColor;
             }
@@ -874,6 +901,24 @@ namespace Lumel.Text
         }
 
         /// <summary>
+        ///     Gets or sets what happens to a line too wide for the text's width: it wraps onto the next line, runs on past
+        ///     the width, or is the only line shown, cut short with an ellipsis where it is too wide.
+        /// </summary>
+        /// <remarks>Trimmed text shows the first line of the document's first block, up to its first line break.</remarks>
+        public TextWrapping TextWrapping
+        {
+            get { return _textWrapping; }
+            set
+            {
+                if (_textWrapping == value)
+                    return;
+
+                _textWrapping = value;
+                Relayout();
+            }
+        }
+
+        /// <summary>
         ///     Breaks the document into lines no wider than <paramref name="width" />, and the lines into pieces that
         ///     are each drawn in one call.
         /// </summary>
@@ -895,7 +940,11 @@ namespace Lumel.Text
                 return;
             }
 
-            Stack(g, _document.Blocks, 0f, width, _textAlignment, ref y, ref widest);
+            _trimming = _textWrapping == TextWrapping.Trim;
+            _cut = false;
+            var blocks = !_trimming || _document.Blocks.Count < 2 ? _document.Blocks : new[] { _document.Blocks[0] };
+            Stack(g, blocks, 0f, _textWrapping == TextWrapping.NoWrap ? Unbounded : width, _textAlignment, ref y, ref widest);
+            _trimming = false;
 
             if (_textAlignment != TextAlignment.Left && width < Unbounded && widest < width)
                 widest = width;
@@ -936,7 +985,7 @@ namespace Lumel.Text
             var body = _fontSize;
             var indent = _indent;
 
-            for (var b = 0; b < blocks.Count; b++)
+            for (var b = 0; b < blocks.Count && !_cut; b++)
             {
                 var block = blocks[b];
 
@@ -957,6 +1006,9 @@ namespace Lumel.Text
                         continue;
                     case BlockKind.Callout:
                         Callout(g, block, left, width, align, ref y, ref widest);
+                        continue;
+                    case BlockKind.CodeBlock:
+                        CodeBlock(g, block, left, width, ref y, ref widest);
                         continue;
                     case BlockKind.Paragraph:
                     case BlockKind.Heading:
@@ -991,6 +1043,81 @@ namespace Lumel.Text
                     y += under + _ruleThickness;
                 }
             }
+        }
+
+        /// <summary>
+        ///     Lays out <paramref name="block" /> of code starting at line <paramref name="y" />, as its lines in the code
+        ///     face on a box from <paramref name="left" /> across the width, a line too long for it broken at its last
+        ///     space that fits, or at its last letter that fits where none does, and moves <paramref name="y" /> below it.
+        /// </summary>
+        void CodeBlock(IGraphics g, Block block, float left, float width, ref float y, ref float widest)
+        {
+            var pad = _codeBlockPadding;
+            var size = _fontSize;
+            var x = left + pad.Left;
+            var room = width < Unbounded ? width - x - pad.Right : float.PositiveInfinity;
+            var top = y;
+            y += pad.Top;
+
+            foreach (var run in block.Runs)
+            {
+                if (run.IsBreak)
+                    continue;
+
+                var text = run.Text;
+                var from = 0;
+                do
+                {
+                    var end = Fitting(g, text, from, room, size);
+                    if (end > from)
+                    {
+                        var shown = text.Substring(from, end - from);
+                        var advance = Measured(g, shown, size);
+                        _pieces.Add(new Piece { Text = shown, At = new Vector2(x, y), Font = _codeFont, Size = size, Tone = Tone.Plain, Box = new Vector2(advance, size) });
+                        widest = Math.Max(widest, x + advance + pad.Right);
+                    }
+
+                    y += size;
+                    from = end;
+                }
+                while (from < text.Length);
+            }
+
+            y += pad.Bottom;
+            if (CodeBackground.HasValue)
+                _marks.Add(new Mark { Where = new RectangleF(left, top, 0f, y - top), Across = true, Kind = MarkKind.CodeBlock });
+        }
+
+        /// <summary>
+        ///     Returns where the part of <paramref name="text" /> from <paramref name="from" /> that fits in
+        ///     <paramref name="room" /> ends: past its last space that fits, or its last letter that fits where no space
+        ///     does, and at least one letter past <paramref name="from" />.
+        /// </summary>
+        int Fitting(IGraphics g, string text, int from, float room, float size)
+        {
+            if (from >= text.Length || Measured(g, text.Substring(from), size) <= room)
+                return text.Length;
+
+            int low = from + 1, high = text.Length - 1;
+            while (low < high)
+            {
+                var middle = (low + high + 1) / 2;
+                if (Measured(g, text.Substring(from, middle - from), size) <= room)
+                    low = middle;
+                else
+                    high = middle - 1;
+            }
+
+            var space = text.LastIndexOf(' ', low - 1, low - from);
+            return space > from ? space + 1 : low;
+        }
+
+        /// <summary>Returns the width of <paramref name="text" /> in the code face at <paramref name="size" />.</summary>
+        float Measured(IGraphics g, string text, float size)
+        {
+            _probe.Clear();
+            _probe.Append(text);
+            return g.MeasureText(_codeFont, _probe, size).X;
         }
 
         /// <summary>Gets the width of the bar along the edge of a quote or callout.</summary>
@@ -1226,9 +1353,12 @@ namespace Lumel.Text
             var tall = size;
             var pictured = false;
 
-            for (var r = 0; r < block.Runs.Count; r++)
+            for (var r = 0; r < block.Runs.Count && !_cut; r++)
             {
                 var run = block.Runs[r];
+
+                if (run.IsBreak && _trimming)
+                    break;
 
                 if (run.IsBreak)
                 {
@@ -1251,6 +1381,13 @@ namespace Lumel.Text
                     var turn = MathHelper.ToRadians(shown.Picture.Rotation);
                     var box = Turned(drawn, turn);
                     End(g, y, false, ref x, ref widest);
+
+                    if (_trimming && width < Unbounded && x + box.X > width)
+                    {
+                        Begin(x, FaceFor(run, heading), size, ToneOf(run, LiveLink(run), heading), LiveLink(run), false, null);
+                        Cut(g, "", 0, 0, y, width, ref x, ref widest);
+                        break;
+                    }
 
                     if (!empty && width < Unbounded && x + box.X + Tail(g, block, r + 1, size, heading) > width)
                     {
@@ -1323,9 +1460,27 @@ namespace Lumel.Text
                     if (_piece.Length > 0 && (_pieceTone != tone || _pieceFont != font || _pieceLink != link || _pieceCode != code || _pieceSpanInk != spanInk))
                         End(g, y, false, ref x, ref widest);
 
-                    if (!empty && width < Unbounded && !Fits(g, text, i, end, joins, font, size, code, x, end == text.Length ? width - Tail(g, block, r + 1, size, heading) : width))
+                    if ((!empty || _trimming) && width < Unbounded && !Fits(g, text, i, end, joins, font, size, code, x, end == text.Length ? width - Tail(g, block, r + 1, size, heading) : width))
                     {
+                        if (_trimming)
+                        {
+                            if (_piece.Length == 0)
+                                Begin(x, font, size, tone, link, code, spanInk);
+
+                            Cut(g, text, i, end, y, width, ref x, ref widest);
+                            break;
+                        }
+
+                        var codeWraps = code && _pieceCode && _piece.Length > 0;
                         End(g, y, true, ref x, ref widest);
+                        if (codeWraps)
+                        {
+                            var cut = _pieces[_pieces.Count - 1];
+                            cut.WrapsAfter = true;
+                            _pieces[_pieces.Count - 1] = cut;
+                        }
+
+                        _pieceWrapped = codeWraps;
                         Settle(line, x, width, align, y, tall, pictured);
                         line = _pieces.Count;
                         y += tall;
@@ -1427,6 +1582,44 @@ namespace Lumel.Text
                 return _strongFont ?? _font;
 
             return emphasized ? _emphasisFont ?? _font : _font;
+        }
+
+        /// <summary>
+        ///     Ends the line, and the layout, at <paramref name="width" />: the piece being built takes as much of
+        ///     <paramref name="text" /> from <paramref name="from" /> to <paramref name="end" /> as fits with an ellipsis
+        ///     after it, losing letters of its own where even the ellipsis does not fit.
+        /// </summary>
+        void Cut(IGraphics g, string text, int from, int end, float y, float width, ref float x, ref float widest)
+        {
+            var limit = width - (_pieceCode ? _codePadding.Right : 0f);
+            var low = 0;
+            var high = end - from;
+            while (low < high)
+            {
+                var middle = (low + high + 1) / 2;
+                if (FitsCut(g, text, from, middle, limit))
+                    low = middle;
+                else
+                    high = middle - 1;
+            }
+
+            while (low == 0 && _piece.Length > 0 && !FitsCut(g, text, from, 0, limit))
+                _piece.Length--;
+
+            _piece.Append(text, from, low).Append(Ellipsis);
+            End(g, y, true, ref x, ref widest);
+            _cut = true;
+        }
+
+        /// <summary>
+        ///     Returns true if the piece being built, with <paramref name="count" /> letters of <paramref name="text" />
+        ///     from <paramref name="from" /> and an ellipsis after it, ends within <paramref name="limit" />.
+        /// </summary>
+        bool FitsCut(IGraphics g, string text, int from, int count, float limit)
+        {
+            _probe.Clear();
+            _probe.Append(_piece).Append(text, from, count).Append(Ellipsis);
+            return _pieceX + g.MeasureText(_pieceFont, _probe, _pieceSize).X <= limit;
         }
 
         /// <summary>
@@ -1601,8 +1794,9 @@ namespace Lumel.Text
                 return;
 
             var advance = g.MeasureText(_pieceFont, _piece, _pieceSize).X;
-            _pieces.Add(new Piece { Text = _piece.ToString(), At = new Vector2(_pieceX, y), Font = _pieceFont, Size = _pieceSize, Tone = _pieceTone, Link = _pieceLink, LinkInk = _links.Find(_pieceLink?.Class)?.Color, SpanInk = _pieceSpanInk, Code = _pieceCode, Box = new Vector2(advance, _pieceSize), Lead = _pieceLink == null ? 0f : LeadOf(g) });
+            _pieces.Add(new Piece { Text = _piece.ToString(), At = new Vector2(_pieceX, y), Font = _pieceFont, Size = _pieceSize, Tone = _pieceTone, Link = _pieceLink, LinkInk = _links.Find(_pieceLink?.Class)?.Color, SpanInk = _pieceSpanInk, Code = _pieceCode, WrapsBefore = _pieceWrapped, Box = new Vector2(advance, _pieceSize), Lead = _pieceLink == null ? 0f : LeadOf(g) });
             _piece.Clear();
+            _pieceWrapped = false;
 
             x = _pieceX + advance + (_pieceCode ? _codePadding.Right : 0f);
             if (x > widest)
@@ -1669,6 +1863,12 @@ namespace Lumel.Text
             /// <summary>Whether the words are code, drawn on a box of their own.</summary>
             public bool Code;
 
+            /// <summary>Whether these words of code carry on a span that the line above broke.</summary>
+            public bool WrapsBefore;
+
+            /// <summary>Whether these words of code are broken off at the end of their line, the span carrying on below.</summary>
+            public bool WrapsAfter;
+
             /// <summary>
             ///     The size the piece is drawn at: an image's size, or the text's width and its line's height.
             /// </summary>
@@ -1725,7 +1925,8 @@ namespace Lumel.Text
         {
             Rule,
             Bullet,
-            QuoteBar
+            QuoteBar,
+            CodeBlock
         }
     }
 }

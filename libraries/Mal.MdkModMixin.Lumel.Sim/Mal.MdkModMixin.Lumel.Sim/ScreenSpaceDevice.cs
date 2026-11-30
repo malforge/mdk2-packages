@@ -89,10 +89,16 @@ namespace Lumel.Sim
         // ReSharper disable once CollectionNeverUpdated.Global
         public ISet<string> MissingFonts { get; } = new HashSet<string>();
 
+        /// <summary>
+        ///     Gets or sets every font this stand-in for the game has loaded, or null to have every font not in
+        ///     <see cref="MissingFonts" />.
+        /// </summary>
+        public ISet<string>? LoadedFonts { get; set; }
+
         /// <inheritdoc />
         public bool HasFont(string font)
         {
-            return !MissingFonts.Contains(font);
+            return !MissingFonts.Contains(font) && (LoadedFonts == null || LoadedFonts.Contains(font));
         }
 
         /// <inheritdoc />

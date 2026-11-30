@@ -32,6 +32,9 @@ namespace Lumel.Text
         Quote,
 
         /// <summary>A callout styled by the classes its fence names: its blocks are the blocks it holds.</summary>
-        Callout
+        Callout,
+
+        /// <summary>Lines of code taken as written, spaces kept: its runs are the lines, with a break between each two.</summary>
+        CodeBlock
     }
 }

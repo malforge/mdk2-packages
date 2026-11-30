@@ -179,6 +179,29 @@ public class RunLookTests
         Assert.Equal(Word(easel, "now").Position.X, parts[2].Destination.Right, 1f);
     }
 
+    /// <summary>
+    ///     Code on a pill that the line breaks is round only where it starts and ends: square at the end of the first
+    ///     line and at the start of the next.
+    /// </summary>
+    [Fact]
+    public void AWrappedPillIsSquareWhereTheLineBreaks()
+    {
+        var easel = Laid("Press `one two three four five six seven eight nine ten eleven twelve thirteen` now", text =>
+        {
+            text.Base.CodeBackground = Wash;
+            text.Base.CodeShape = BoxShape.Pill;
+            text.Base.CodePadding = new Thickness(8f, 2f);
+        });
+
+        var parts = easel.Sprites.Where(sprite => sprite.Color == Wash).ToList();
+        var ends = parts.Where(sprite => sprite.Source.HasValue).Select(sprite => sprite.Source!.Value.X).ToList();
+
+        Assert.Equal(2, parts.Select(sprite => sprite.Destination.Y).Distinct().Count());
+        Assert.Equal(new[] { 0, 64 }, ends);
+        Assert.True(parts.Single(sprite => sprite.Source?.X == 0).Destination.Y < parts.Single(sprite => sprite.Source?.X == 64).Destination.Y,
+            "the round start is not on the first line");
+    }
+
     /// <summary>Code with no look of its own stands on nothing and takes no room beyond its words.</summary>
     [Fact]
     public void NeutralCodeHasNoBox()

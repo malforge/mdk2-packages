@@ -16,6 +16,7 @@ namespace Lumel.Text
         Thickness? _calloutPadding;
         Color? _codeBackground;
         BoxShape? _codeShape;
+        Thickness? _codeBlockPadding;
         string _codeFont;
         Thickness? _codePadding;
         Color? _emphasisColor;
@@ -424,6 +425,20 @@ namespace Lumel.Text
             }
         }
 
+        /// <summary>
+        ///     Gets or sets the room between the edge of a block of code's box and its lines, or null to inherit it from
+        ///     the looks beneath.
+        /// </summary>
+        public Thickness? CodeBlockPadding
+        {
+            get { return _codeBlockPadding; }
+            set
+            {
+                _codeBlockPadding = value;
+                OnChanged();
+            }
+        }
+
         /// <summary>Gets or sets the shape of the box behind code, or null to inherit it from the looks beneath.</summary>
         public BoxShape? CodeShape
         {
@@ -531,6 +546,7 @@ namespace Lumel.Text
             _linkBackground = look._linkBackground ?? _linkBackground;
             _codeBackground = look._codeBackground ?? _codeBackground;
             _codeShape = look._codeShape ?? _codeShape;
+            _codeBlockPadding = look._codeBlockPadding ?? _codeBlockPadding;
             _codePadding = look._codePadding ?? _codePadding;
             _linkUnderlineThickness = look._linkUnderlineThickness ?? _linkUnderlineThickness;
             _underlineOffset = look._underlineOffset ?? _underlineOffset;
@@ -573,6 +589,7 @@ namespace Lumel.Text
             _linkBackground = null;
             _codeBackground = null;
             _codeShape = null;
+            _codeBlockPadding = null;
             _codePadding = null;
             _linkUnderlineThickness = null;
             _underlineOffset = null;

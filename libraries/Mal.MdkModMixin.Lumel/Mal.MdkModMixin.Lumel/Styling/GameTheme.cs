@@ -53,7 +53,7 @@ namespace Lumel.Styling
             {
                 Font = GameFonts.Default, FontSize = 20f, Color = GameColors.Ink, StrongFont = "SpaceEngineersBold", EmphasisFont = "SpaceEngineersItalic",
                 StrongEmphasisFont = "SpaceEngineersBoldItalic", BlockSpacing = 12f, CodeFont = GameFonts.MaltekMono, CodeBackground = new Color(0, 0, 0, 120),
-                CodeShape = BoxShape.Pill, CodePadding = new Thickness(8f, 2f), UnderlineOffset = 0.85f
+                CodeShape = BoxShape.Pill, CodePadding = new Thickness(8f, 2f), CodeBlockPadding = new Thickness(12f, 8f), UnderlineOffset = 0.85f
             }
         };
 

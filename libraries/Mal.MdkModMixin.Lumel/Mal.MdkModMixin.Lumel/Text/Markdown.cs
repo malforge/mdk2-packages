@@ -8,7 +8,8 @@ namespace Lumel.Text
     /// <remarks>
     ///     Markdown-lite is CommonMark's headings (<c>#</c> to <c>######</c>), rules (<c>---</c>, <c>***</c>,
     ///     <c>___</c>, spaced or not), one level of lists (<c>-</c>, <c>*</c> or <c>+</c>, and <c>1.</c> or
-    ///     <c>1)</c>), quotes (<c>&gt;</c>, one level), callouts (<c>:::</c>), GitHub's tables, strong and emphasis with <c>*</c> and <c>_</c>, code spans, images
+    ///     <c>1)</c>), quotes (<c>&gt;</c>, one level), callouts (<c>:::</c>), blocks of code fenced by <c>```</c> or
+    ///     <c>~~~</c> and taken as written, GitHub's tables, strong and emphasis with <c>*</c> and <c>_</c>, code spans, images
     ///     (<c>![description](locator)</c>), links (<c>[words](target)</c>) and backslash escapes. A single newline
     ///     is a line break and a blank line ends a block. Anything else reads as the text it is.
     ///     <para>
@@ -123,6 +124,15 @@ namespace Lumel.Text
                     Close(blocks, ref table);
                 }
 
+                string fence;
+                int indent;
+                if (IsCodeFence(lines[i], out fence, out indent))
+                {
+                    open.Close(blocks);
+                    i = CodeBlock(lines, i, to, fence, indent, blocks) - 1;
+                    continue;
+                }
+
                 List<string> classes;
                 if (nested < MaxNestingDepth && IsFence(line, out classes) && classes.Count > 0)
                 {
@@ -185,6 +195,83 @@ namespace Lumel.Text
 
             open.Close(blocks);
             Close(blocks, ref table);
+        }
+
+        /// <summary>
+        ///     Returns true if <paramref name="line" /> opens a block of code: up to three spaces, then three or more
+        ///     <c>`</c> or <c>~</c> as its <paramref name="fence" />, then words the block ignores, which after <c>`</c>
+        ///     hold no <c>`</c>; <paramref name="indent" /> is the number of spaces before the fence.
+        /// </summary>
+        static bool IsCodeFence(string line, out string fence, out int indent)
+        {
+            fence = null;
+            indent = 0;
+            while (indent < line.Length && line[indent] == ' ')
+                indent++;
+
+            if (indent > 3 || indent >= line.Length || line[indent] != '`' && line[indent] != '~')
+                return false;
+
+            var mark = line[indent];
+            var end = indent;
+            while (end < line.Length && line[end] == mark)
+                end++;
+
+            if (end - indent < 3 || mark == '`' && line.IndexOf('`', end) >= 0)
+                return false;
+
+            fence = line.Substring(indent, end - indent);
+            return true;
+        }
+
+        /// <summary>
+        ///     Reads the block of code whose <paramref name="fence" /> is line <paramref name="from" /> into
+        ///     <paramref name="blocks" />, up to the line that closes it or <paramref name="to" />, and returns the index of
+        ///     the line after it.
+        /// </summary>
+        /// <remarks>
+        ///     A line closes it with up to three spaces, then at least as many of the fence's marks, then only spaces. Each
+        ///     line in it loses up to <paramref name="indent" /> spaces at its start.
+        /// </remarks>
+        static int CodeBlock(string[] lines, int from, int to, string fence, int indent, List<Block> blocks)
+        {
+            var code = new List<string>();
+            var i = from + 1;
+            for (; i < to; i++)
+            {
+                var line = lines[i];
+                if (ClosesCode(line, fence))
+                {
+                    i++;
+                    break;
+                }
+
+                var cut = 0;
+                while (cut < indent && cut < line.Length && line[cut] == ' ')
+                    cut++;
+
+                code.Add(line.Substring(cut));
+            }
+
+            blocks.Add(Block.CodeBlock(code));
+            return i;
+        }
+
+        /// <summary>Returns true if <paramref name="line" /> closes a block of code opened by <paramref name="fence" />.</summary>
+        static bool ClosesCode(string line, string fence)
+        {
+            var at = 0;
+            while (at < line.Length && line[at] == ' ')
+                at++;
+
+            if (at > 3)
+                return false;
+
+            var end = at;
+            while (end < line.Length && line[end] == fence[0])
+                end++;
+
+            return end - at >= fence.Length && line.Substring(end).Trim().Length == 0;
         }
 
         /// <summary>
