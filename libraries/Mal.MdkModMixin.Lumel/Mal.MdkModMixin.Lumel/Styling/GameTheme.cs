@@ -472,10 +472,25 @@ namespace Lumel.Styling
             Dragging = { NeedleColor = Color.White }
         };
 
-        /// <summary>The style for a search box: a text box, and a cross after it the height of its line.</summary>
+        /// <summary>The style for the field of a search box: a text box's words, caret, selection and hint, on no plate of its own.</summary>
+        public static readonly IStyle<TextBox> SearchBoxField = new TextBoxStyle
+        {
+            Base = { Font = GameFonts.Default, FontSize = 20f, Color = GameColors.Ink, CaretColor = GameColors.Ink, SelectionColor = GameColors.Line, HintColor = GameColors.Faint },
+            Disabled = { Color = GameColors.Dim }
+        };
+
+        /// <summary>
+        ///     The style for a search box: a text box's plate and edge, with its field and a cross at its right the height of
+        ///     its line, the edge lit while it holds the keyboard.
+        /// </summary>
         public static readonly IStyle<SearchBox> SearchBox = new SearchBoxStyle
         {
-            Base = { Spacing = 4f, ClearSymbol = "x", ClearSize = 28f }
+            Base =
+            {
+                Background = GameColors.Page, Border = GameColors.Line, Padding = new Thickness(12f, 8f, 8f, 8f), BoxStyle = SearchBoxField, ClearSymbol = "x",
+                ClearSize = 20f, ClearSpacing = 8f
+            },
+            Focused = { Border = GameColors.ControlEdgeHot }
         };
 
         /// <summary>The style for the field of a combo box: a text box's words, caret, selection and hint, on no plate of its own.</summary>

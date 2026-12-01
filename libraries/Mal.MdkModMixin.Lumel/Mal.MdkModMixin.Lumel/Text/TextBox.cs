@@ -204,6 +204,9 @@ namespace Lumel.Text
         /// <remarks>Set by this box's looks.</remarks>
         public string HintFont { get; private set; }
 
+        /// <summary>Gets the width of <see cref="Hint" /> in UI units as of the last measure, or 0 for none.</summary>
+        public float HintWidth => _hintWidth;
+
         /// <inheritdoc />
         protected override bool Fits(IStyle style)
         {

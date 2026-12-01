@@ -1,3 +1,8 @@
+- 1.0.0-beta.15
+  A search box draws its own plate and edge, with its cross inside them at the right end, in room kept while the box
+  is empty, so it never changes width as the cross comes and goes; at its own width it is as wide as what it
+  shows, its words or its hint. SearchBoxLook takes Background, Border and Padding as any element, and ClearSpacing in place of Spacing;
+  GameTheme.SearchBoxField is its field. TextBox.HintWidth is the width of its hint.
 - 1.0.0-beta.14
   A tip or codex tip made with spanClasses true reads span classes, as Tip(markdown, true),
   Tip(template, arguments, true) and Tip.For or CodexTip.For with true; Tip.ReadsSpanClasses says how it was read.

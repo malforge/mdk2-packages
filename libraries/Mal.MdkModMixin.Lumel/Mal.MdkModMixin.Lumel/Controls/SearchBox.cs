@@ -2,27 +2,36 @@ using System;
 using Lumel.Drawing;
 using Lumel.Images;
 using Lumel.Input;
-using Lumel.Layout;
 using Lumel.Styling;
 using Lumel.Text;
 using VRageMath;
 
 namespace Lumel.Controls
 {
-    /// <summary>A text box for what to look for, with a cross after it that empties it, shown while it holds anything.</summary>
-    public class SearchBox : HStack
+    /// <summary>
+    ///     A box for what to look for: a field to type into, and at its right end a cross that empties it, shown while it
+    ///     holds anything, in room the box keeps for it either way.
+    /// </summary>
+    public class SearchBox : Element, IPadded
     {
         readonly TextBox _box;
         readonly Glyph _clear;
+        Thickness _padding;
+        float _clearSize;
+        float _clearSpacing;
 
         /// <summary>
         ///     Creates an empty search box, using the look from the host's theme for a search box until it is given a style.
         /// </summary>
         public SearchBox()
         {
-            Children.Add(new TextBox { Focusable = true, Placement = Flex.Grow }.As(out _box));
-            Children.Add(new Glyph { IsVisible = false, FocusTarget = _box, Command = new RelayCommand(Empty) }.As(out _clear));
+            var children = CreateChildren();
+            children.Add(new TextBox { Focusable = true }.As(out _box));
+            children.Add(new Glyph { IsVisible = false, FocusTarget = _box, Command = new RelayCommand(Empty) }.As(out _clear));
             _box.Edited += OnEdited;
+            _box.GotFocus += () => OnFocusChanged(true);
+            _box.LostFocus += () => OnFocusChanged(false);
+            FocusTarget = _box;
         }
 
         /// <summary>Raised when the player changes the text, by typing or with the cross, but not when <see cref="Text" /> is set.</summary>
@@ -73,6 +82,31 @@ namespace Lumel.Controls
         /// <summary>Gets the element that takes the keyboard for this search box.</summary>
         public Element Keyboard => _box;
 
+        /// <summary>Gets the space between the edge of the box and its field and cross.</summary>
+        /// <remarks>Set by this search box's looks.</remarks>
+        public Thickness Padding => _padding;
+
+        /// <summary>Gets the width and height of the cross, in UI units.</summary>
+        /// <remarks>Set by this search box's looks.</remarks>
+        public float ClearSize => _clearSize;
+
+        /// <summary>Gets the space between the field and the cross, in UI units.</summary>
+        /// <remarks>Set by this search box's looks.</remarks>
+        public float ClearSpacing => _clearSpacing;
+
+        /// <inheritdoc />
+        protected override Thickness Inset => _padding;
+
+        /// <inheritdoc />
+        void IPadded.Pad(Thickness padding)
+        {
+            if (_padding == padding)
+                return;
+
+            _padding = padding;
+            InvalidateMeasure();
+        }
+
         /// <inheritdoc />
         protected override bool Fits(IStyle style)
         {
@@ -92,19 +126,96 @@ namespace Lumel.Controls
 
             var search = (SearchBoxLook)look;
             _box.Style = search.BoxStyle;
+            _box.IsEnabled = !Is(State.Disabled);
             _clear.Style = search.ClearStyle;
             _clear.Symbol = search.ClearSymbol;
+            _clear.IsEnabled = !Is(State.Disabled);
 
-            var size = search.ClearSize ?? 0f;
-            _clear.Placement = FixedSize.Size(size, size);
+            var clearSize = search.ClearSize ?? 0f;
+            var clearSpacing = search.ClearSpacing ?? 0f;
+            if (clearSize == _clearSize && clearSpacing == _clearSpacing)
+                return;
+
+            _clearSize = clearSize;
+            _clearSpacing = clearSpacing;
+            InvalidateMeasure();
         }
 
         /// <inheritdoc />
-        /// <remarks>As wide as its text needs, and the box takes whatever more it is given.</remarks>
+        /// <remarks>
+        ///     As wide as what the field shows, its words or its hint, with the cross's room after them whether or not the
+        ///     cross shows.
+        /// </remarks>
         protected override Vector2 MeasureContent(IGraphics g, Vector2 available)
         {
-            var needs = base.MeasureContent(g, new Vector2(float.PositiveInfinity, available.Y));
-            return base.MeasureContent(g, new Vector2(needs.X, available.Y));
+            var aside = Aside();
+            _box.Measure(g, new Vector2(MathHelper.Max(0f, available.X - aside), available.Y));
+            _clear.Measure(g, new Vector2(_clearSize, _clearSize));
+            var field = _box.DesiredSize;
+            var wide = IsHintShown() ? MathHelper.Max(field.X, _box.HintWidth + _box.Padding.Horizontal) : field.X;
+            return new Vector2(wide + aside, MathHelper.Max(field.Y, _clearSize));
+        }
+
+        /// <inheritdoc />
+        /// <remarks>Lays the field across what the cross's room leaves, and the cross at the right end, each centered down.</remarks>
+        protected override void ArrangeContent(RectangleF bounds)
+        {
+            var wide = MathHelper.Max(0f, bounds.Width - Aside());
+            var tall = MathHelper.Min(_box.DesiredSize.Y, bounds.Height);
+            _box.Arrange(new RectangleF(bounds.X, bounds.Y + (bounds.Height - tall) * 0.5f, wide, tall));
+            _clear.Arrange(new RectangleF(bounds.X + bounds.Width - _clearSize, bounds.Y + (bounds.Height - _clearSize) * 0.5f, _clearSize, _clearSize));
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        ///     The cross takes every press on the box right of the middle of the space before it while it shows, and the
+        ///     field the rest.
+        /// </remarks>
+        protected override Element HitTestContent(Vector2 point)
+        {
+            if (!Hits(point))
+                return null;
+
+            var field = _box.Bounds;
+            if (_clear.IsVisible && point.X >= field.X + field.Width + _clearSpacing * 0.5f)
+                return _clear.HitTest(Clamped(point, _clear.Bounds));
+
+            return _box.HitTest(Clamped(point, field));
+        }
+
+        /// <inheritdoc />
+        protected override void DrawContent(IGraphics g)
+        {
+            _box.Draw(g);
+            if (_clear.IsVisible)
+                _clear.Draw(g);
+        }
+
+        /// <summary>Returns the width the cross takes at the right, its spacing included, or 0 without one.</summary>
+        float Aside()
+        {
+            return _clearSize > 0f ? _clearSpacing + _clearSize : 0f;
+        }
+
+        /// <summary>Returns <paramref name="point" /> moved to the nearest point of <paramref name="bounds" />.</summary>
+        static Vector2 Clamped(Vector2 point, RectangleF bounds)
+        {
+            return new Vector2(
+                MathHelper.Clamp(point.X, bounds.X, bounds.X + bounds.Width),
+                MathHelper.Clamp(point.Y, bounds.Y, bounds.Y + bounds.Height));
+        }
+
+        /// <summary>Returns true if the field shows its hint: while it is empty and does not hold the keyboard.</summary>
+        bool IsHintShown()
+        {
+            return _box.Length == 0 && !_box.IsFocused;
+        }
+
+        /// <summary>Marks the box as holding the keyboard or not, and measures it again, since its hint shows only without.</summary>
+        void OnFocusChanged(bool focused)
+        {
+            Set(State.Focused, focused);
+            InvalidateMeasure();
         }
 
         void OnEdited()

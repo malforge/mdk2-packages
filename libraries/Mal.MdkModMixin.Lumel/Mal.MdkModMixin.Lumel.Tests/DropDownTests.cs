@@ -4,6 +4,7 @@ using Lumel.Layout;
 using Lumel.Menus;
 using Lumel.Screens;
 using Lumel.Styling;
+using Lumel.Text;
 using Lumel.Windows;
 using VRage.Input;
 using VRageMath;
@@ -72,6 +73,23 @@ public class DropDownTests
         Assert.Equal("Search", search.Hint);
         Assert.True(search.Bounds.Y + search.Bounds.Height <= scene.Easy.Bounds.Y);
         Assert.Equal("Hard", Shown(scene.DropDown));
+    }
+
+    /// <summary>An empty search box holding the keyboard shows no hint, and asks for no room for it.</summary>
+    [Fact]
+    public void ASearchBoxHoldingTheKeyboardAsksNoRoomForItsHint()
+    {
+        var scene = new Scene();
+        scene.DropDown.IsSearchable = true;
+        scene.DropDown.SearchHint = "Search every block on the grid";
+
+        scene.Press(scene.DropDown);
+
+        var search = Assert.IsType<SearchBox>(scene.Hard.Menu.Header);
+        Assert.Same(search.Keyboard, scene.Workspace.Input.Focused);
+        var aside = search.ClearSpacing + search.ClearSize + search.Padding.Horizontal;
+        Assert.Equal(search.Keyboard.DesiredSize.X + aside, search.DesiredSize.X, 1);
+        Assert.True(search.Keyboard.DesiredSize.X < ((TextBox)search.Keyboard).HintWidth);
     }
 
     /// <summary>Typing leaves the choices with every word, in the order typed and any case, and lights the first.</summary>
