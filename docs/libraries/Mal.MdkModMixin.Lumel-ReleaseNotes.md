@@ -1,6 +1,11 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.13
+  A span renderer measures a SpanSize: its width, and how far it reaches above and below its line, which the line
+  makes room for. RichTextLook.ReadsSpanClasses has markdown given to rich text read span classes, and
+  Template.Parse(template, true) reads them in a template. A list item's bullet or number stands level with its first
+  line's words.
 - 1.0.0-beta.12
   A span class can have a SpanRenderer (SpanLook.Renderer), which measures and draws its words in place of the text:
   rich text breaks and trims the span as any other, and tells the renderer which pieces start and end it. Code is
