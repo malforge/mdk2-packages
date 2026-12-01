@@ -27,16 +27,34 @@ namespace Lumel
         Element _owner;
         Vector2 _openedAt;
 
-        /// <summary>Creates a tip from <paramref name="markdown" />, written in markdown-lite.</summary>
-        public Tip(string markdown) : this(markdown, Markdown.Parse(markdown ?? ""), null)
+        /// <summary>Creates a tip from <paramref name="markdown" />, written in markdown-lite, reading a span's class as words.</summary>
+        public Tip(string markdown) : this(markdown, false)
+        {
+        }
+
+        /// <summary>
+        ///     Creates a tip from <paramref name="markdown" />, written in markdown-lite, reading <c>{.name}</c> after a
+        ///     span's words as its class if <paramref name="spanClasses" /> is true, and as words otherwise.
+        /// </summary>
+        public Tip(string markdown, bool spanClasses) : this(markdown, Markdown.Parse(markdown ?? "", spanClasses), null, spanClasses)
         {
         }
 
         /// <summary>
         ///     Creates a tip from <paramref name="template" />, markdown-lite with {slots}, whose slots are filled from
-        ///     <paramref name="arguments" />.
+        ///     <paramref name="arguments" />, reading a span's class as words.
         /// </summary>
-        public Tip(string template, Arguments arguments) : this(template, Template.Parse(template ?? ""), arguments)
+        public Tip(string template, Arguments arguments) : this(template, arguments, false)
+        {
+        }
+
+        /// <summary>
+        ///     Creates a tip from <paramref name="template" />, markdown-lite with {slots}, whose slots are filled from
+        ///     <paramref name="arguments" />, reading <c>{.name}</c> after a span's words as its class if
+        ///     <paramref name="spanClasses" /> is true, and as words otherwise.
+        /// </summary>
+        public Tip(string template, Arguments arguments, bool spanClasses)
+            : this(template, Template.Parse(template ?? "", spanClasses), arguments, spanClasses)
         {
         }
 
@@ -49,9 +67,19 @@ namespace Lumel
         ///     Creates a tip showing <paramref name="document" />, written as <paramref name="text" /> where it came from
         ///     markdown-lite, with <paramref name="arguments" /> for its slots where it has any.
         /// </summary>
-        protected Tip(string text, Document document, Arguments arguments)
+        protected Tip(string text, Document document, Arguments arguments) : this(text, document, arguments, false)
+        {
+        }
+
+        /// <summary>
+        ///     Creates a tip showing <paramref name="document" />, written as <paramref name="text" /> where it came from
+        ///     markdown-lite and parsed reading span classes where <paramref name="spanClasses" /> is true, with
+        ///     <paramref name="arguments" /> for its slots where it has any.
+        /// </summary>
+        protected Tip(string text, Document document, Arguments arguments, bool spanClasses)
         {
             Text = text;
+            ReadsSpanClasses = spanClasses;
             Document = document;
             Arguments = arguments;
             _body.Document = document;
@@ -89,6 +117,9 @@ namespace Lumel
 
         /// <summary>Gets the markdown-lite the tip was created from, or null for a tip built in code.</summary>
         public string Text { get; }
+
+        /// <summary>Gets whether <see cref="Text" /> was parsed reading a span's class, as <c>[words]{.class}</c>.</summary>
+        public bool ReadsSpanClasses { get; }
 
         /// <summary>Gets the content of the tip.</summary>
         public Document Document { get; }
@@ -145,10 +176,21 @@ namespace Lumel
         /// <remarks>For a view that sets its tip on every refresh: the words are parsed only when they change.</remarks>
         public static Tip For(Tip current, string markdown)
         {
+            return For(current, markdown, false);
+        }
+
+        /// <summary>
+        ///     Returns the tip for <paramref name="markdown" />, reading span classes where <paramref name="spanClasses" /> is
+        ///     true: <paramref name="current" /> if it already has that content, read the same way, a new tip otherwise, or null
+        ///     if there is nothing to show.
+        /// </summary>
+        /// <remarks>For a view that sets its tip on every refresh: the words are parsed only when they change.</remarks>
+        public static Tip For(Tip current, string markdown, bool spanClasses)
+        {
             if (string.IsNullOrEmpty(markdown))
                 return null;
 
-            return current != null && current.Arguments == null && current.Text == markdown ? current : new Tip(markdown);
+            return current != null && current.Holds(markdown, null, spanClasses) ? current : new Tip(markdown, spanClasses);
         }
 
         /// <summary>
@@ -158,12 +200,29 @@ namespace Lumel
         /// </summary>
         public static Tip For(Tip current, string template, Arguments arguments)
         {
+            return For(current, template, arguments, false);
+        }
+
+        /// <summary>
+        ///     Returns the tip for <paramref name="template" /> with its slots filled from <paramref name="arguments" />,
+        ///     reading span classes where <paramref name="spanClasses" /> is true: <paramref name="current" /> if it already
+        ///     has that content, read the same way, a new tip otherwise, or null if there is nothing to show.
+        /// </summary>
+        public static Tip For(Tip current, string template, Arguments arguments, bool spanClasses)
+        {
             if (string.IsNullOrEmpty(template))
                 return null;
 
-            return current != null && current.Arguments == arguments && current.Text == template
-                ? current
-                : new Tip(template, arguments);
+            return current != null && current.Holds(template, arguments, spanClasses) ? current : new Tip(template, arguments, spanClasses);
+        }
+
+        /// <summary>
+        ///     Returns true if this tip was made from <paramref name="text" /> with <paramref name="arguments" />, reading span
+        ///     classes where <paramref name="spanClasses" /> is true.
+        /// </summary>
+        protected bool Holds(string text, Arguments arguments, bool spanClasses)
+        {
+            return Arguments == arguments && Text == text && ReadsSpanClasses == spanClasses;
         }
 
         /// <inheritdoc />

@@ -1,3 +1,6 @@
+- 1.0.0-beta.14
+  A tip or codex tip made with spanClasses true reads span classes, as Tip(markdown, true),
+  Tip(template, arguments, true) and Tip.For or CodexTip.For with true; Tip.ReadsSpanClasses says how it was read.
 - 1.0.0-beta.13
   A span renderer measures a SpanSize: its width, and how far it reaches above and below its line, which the line
   makes room for. RichTextLook.ReadsSpanClasses has markdown given to rich text read span classes, and

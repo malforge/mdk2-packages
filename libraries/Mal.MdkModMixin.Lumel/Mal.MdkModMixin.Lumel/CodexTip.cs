@@ -47,10 +47,28 @@ namespace Lumel
         }
 
         /// <summary>
+        ///     Creates a tip from <paramref name="markdown" />, written in markdown-lite, in the codex it finds as it opens,
+        ///     reading <c>{.name}</c> after a span's words as its class if <paramref name="spanClasses" /> is true, and as
+        ///     words otherwise.
+        /// </summary>
+        public CodexTip(string markdown, bool spanClasses) : base(markdown, spanClasses)
+        {
+        }
+
+        /// <summary>
         ///     Creates a tip from <paramref name="template" />, markdown-lite with {slots} filled from
         ///     <paramref name="arguments" />, in the codex it finds as it opens.
         /// </summary>
         public CodexTip(string template, Arguments arguments) : base(template, arguments)
+        {
+        }
+
+        /// <summary>
+        ///     Creates a tip from <paramref name="template" />, markdown-lite with {slots} filled from
+        ///     <paramref name="arguments" />, in the codex it finds as it opens, reading <c>{.name}</c> after a span's words
+        ///     as its class if <paramref name="spanClasses" /> is true, and as words otherwise.
+        /// </summary>
+        public CodexTip(string template, Arguments arguments, bool spanClasses) : base(template, arguments, spanClasses)
         {
         }
 
@@ -66,7 +84,7 @@ namespace Lumel
         }
 
         /// <summary>Creates a tip in <paramref name="codex" /> showing <paramref name="page" /> first.</summary>
-        public CodexTip(Codex codex, Tip page) : base(Required(page).Text, page.Document, page.Arguments)
+        public CodexTip(Codex codex, Tip page) : base(Required(page).Text, page.Document, page.Arguments, page.ReadsSpanClasses)
         {
             if (codex == null)
                 throw new ArgumentNullException(nameof(codex));
@@ -382,11 +400,22 @@ namespace Lumel
         /// <remarks>For a view that sets its tip on every refresh: the words are parsed only when they change.</remarks>
         public new static CodexTip For(Tip current, string markdown)
         {
+            return For(current, markdown, false);
+        }
+
+        /// <summary>
+        ///     Returns the codex tip for <paramref name="markdown" />, reading span classes where
+        ///     <paramref name="spanClasses" /> is true: <paramref name="current" /> if it is a codex tip that already has that
+        ///     content, read the same way, a new tip otherwise, or null if there is nothing to show.
+        /// </summary>
+        /// <remarks>For a view that sets its tip on every refresh: the words are parsed only when they change.</remarks>
+        public new static CodexTip For(Tip current, string markdown, bool spanClasses)
+        {
             if (string.IsNullOrEmpty(markdown))
                 return null;
 
             var codex = current as CodexTip;
-            return codex != null && codex.Arguments == null && codex.Text == markdown ? codex : new CodexTip(markdown);
+            return codex != null && codex.Holds(markdown, null, spanClasses) ? codex : new CodexTip(markdown, spanClasses);
         }
 
         /// <summary>
@@ -396,11 +425,21 @@ namespace Lumel
         /// </summary>
         public new static CodexTip For(Tip current, string template, Arguments arguments)
         {
+            return For(current, template, arguments, false);
+        }
+
+        /// <summary>
+        ///     Returns the codex tip for <paramref name="template" /> with its slots filled from <paramref name="arguments" />,
+        ///     reading span classes where <paramref name="spanClasses" /> is true: <paramref name="current" /> if it is a codex
+        ///     tip that already has that content, read the same way, a new tip otherwise, or null if there is nothing to show.
+        /// </summary>
+        public new static CodexTip For(Tip current, string template, Arguments arguments, bool spanClasses)
+        {
             if (string.IsNullOrEmpty(template))
                 return null;
 
             var codex = current as CodexTip;
-            return codex != null && codex.Arguments == arguments && codex.Text == template ? codex : new CodexTip(template, arguments);
+            return codex != null && codex.Holds(template, arguments, spanClasses) ? codex : new CodexTip(template, arguments, spanClasses);
         }
 
         /// <summary>Returns <paramref name="page" />, or throws where there is none.</summary>
