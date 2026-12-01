@@ -18,7 +18,7 @@ Note: GitHub Packages requires authentication even for public packages.
 1. Go to https://github.com/settings/tokens
 2. Click **Generate new token** → **Generate new token (classic)**
 3. Name it (e.g., "NuGet Package Access")
-4. Set expiration (recommendation: 90+ days)
+4. Set expiration. A token with only **read:packages** can do nothing but download packages, so **No expiration** is a reasonable choice: an expired token shows up later as sudden "401 Unauthorized" errors. If you pick a date, set a reminder to renew it.
 5. Check **read:packages** scope
 6. Click **Generate token**
 7. **Copy the token immediately** - you won't see it again!
@@ -55,17 +55,23 @@ Choose your preferred method:
 VS Code doesn't have a built-in NuGet package manager. Use the command line:
 
 ```
-dotnet nuget add source https://nuget.pkg.github.com/malforge/index.json --name "GitHub Malforge" --username YOUR_GITHUB_USERNAME --password YOUR_PAT --store-password-in-clear-text
+dotnet nuget add source https://nuget.pkg.github.com/malforge/index.json --name "GitHub Malforge" --username YOUR_GITHUB_USERNAME --password YOUR_PAT
 ```
 
-Replace `YOUR_GITHUB_USERNAME` and `YOUR_PAT` with your actual values.
+Replace `YOUR_GITHUB_USERNAME` and `YOUR_PAT` with your actual values. On Windows the token is stored encrypted. On Linux and macOS, where it can't be, add `--store-password-in-clear-text` to the end.
 
 ## Step 3: Verify Setup
 
-Test by installing a package in an MDK project:
+Test by installing any of the packages in an MDK project of the matching kind, for example in a script project:
 
 ```
 dotnet add package Mal.MdkScriptMixin.Coroutines
+```
+
+or in a mod project:
+
+```
+dotnet add package Mal.MdkModMixin.Network
 ```
 
 If successful, you're all set!
@@ -87,4 +93,4 @@ If successful, you're all set!
 
 - Never commit your PAT to source control
 - Revoke compromised PATs immediately in GitHub settings
-- Set expiration dates and create renewal reminders
+- Give the token **read:packages** and nothing more, so a leaked token can only download packages
