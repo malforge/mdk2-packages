@@ -10,7 +10,7 @@ namespace Lumel.Controls
 {
     /// <summary>
     ///     A box for what to look for: a field to type into, and at its right end a cross that empties it, shown while it
-    ///     holds anything, in room the box keeps for it either way.
+    ///     holds anything, in room the box makes for it while it shows.
     /// </summary>
     public class SearchBox : Element, IPadded
     {
@@ -143,8 +143,7 @@ namespace Lumel.Controls
 
         /// <inheritdoc />
         /// <remarks>
-        ///     As wide as what the field shows, its words or its hint, with the cross's room after them whether or not the
-        ///     cross shows.
+        ///     As wide as what it shows: the field's words or its hint, and the cross's room while the cross shows.
         /// </remarks>
         protected override Vector2 MeasureContent(IGraphics g, Vector2 available)
         {
@@ -157,7 +156,10 @@ namespace Lumel.Controls
         }
 
         /// <inheritdoc />
-        /// <remarks>Lays the field across what the cross's room leaves, and the cross at the right end, each centered down.</remarks>
+        /// <remarks>
+        ///     Lays the field across the box, less the cross's room while the cross shows, and the cross at the right end,
+        ///     each centered down.
+        /// </remarks>
         protected override void ArrangeContent(RectangleF bounds)
         {
             var wide = MathHelper.Max(0f, bounds.Width - Aside());
@@ -191,10 +193,10 @@ namespace Lumel.Controls
                 _clear.Draw(g);
         }
 
-        /// <summary>Returns the width the cross takes at the right, its spacing included, or 0 without one.</summary>
+        /// <summary>Returns the width the cross takes at the right while it shows, its spacing included, or 0 otherwise.</summary>
         float Aside()
         {
-            return _clearSize > 0f ? _clearSpacing + _clearSize : 0f;
+            return _clear.IsVisible && _clearSize > 0f ? _clearSpacing + _clearSize : 0f;
         }
 
         /// <summary>Returns <paramref name="point" /> moved to the nearest point of <paramref name="bounds" />.</summary>
@@ -227,7 +229,12 @@ namespace Lumel.Controls
         /// <summary>Shows the cross while there is something for it to empty.</summary>
         void ShowCross()
         {
-            _clear.IsVisible = _box.Length > 0;
+            var shown = _box.Length > 0;
+            if (_clear.IsVisible == shown)
+                return;
+
+            _clear.IsVisible = shown;
+            InvalidateMeasure();
         }
 
         /// <summary>Empties the box, as the player's edit.</summary>

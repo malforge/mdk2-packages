@@ -1,4 +1,5 @@
 using Lumel.Controls;
+using Lumel.Text;
 using Xunit;
 
 namespace Lumel.Tests;
@@ -6,25 +7,29 @@ namespace Lumel.Tests;
 /// <summary>A search box with its cross inside its frame, in room it keeps whether or not the cross shows.</summary>
 public class SearchBoxTests
 {
-    /// <summary>The field keeps its width when the first letter brings the cross, and when emptying the box takes it away.</summary>
+    /// <summary>
+    ///     A box given its width keeps it as the cross comes and goes, its field across the box while empty and stopping
+    ///     short of the cross while it shows.
+    /// </summary>
     [Fact]
-    public void TheFieldKeepsItsWidthAsTheCrossComesAndGoes()
+    public void ABoxGivenItsWidthKeepsItAsTheCrossComesAndGoes()
     {
         var search = new SearchBox();
         var easel = new Easel(search, 300f, 60f);
         easel.Draw(300f, 60f);
-        var empty = search.Keyboard.Bounds.Width;
         var cross = search.GetVisualChild(1);
         Assert.False(cross.IsVisible);
+        Assert.Equal(300f - search.Padding.Horizontal, search.Keyboard.Bounds.Width, 1);
 
         search.Text = "air";
         easel.Draw(300f, 60f);
         Assert.True(cross.IsVisible);
-        Assert.Equal(empty, search.Keyboard.Bounds.Width);
+        Assert.Equal(300f, search.Bounds.Width);
+        Assert.True(search.Keyboard.Bounds.X + search.Keyboard.Bounds.Width <= cross.Bounds.X);
 
         search.Text = "";
         easel.Draw(300f, 60f);
-        Assert.Equal(empty, search.Keyboard.Bounds.Width);
+        Assert.Equal(300f - search.Padding.Horizontal, search.Keyboard.Bounds.Width, 1);
     }
 
     /// <summary>The cross sits inside the box's padding at its right end, after the field and clear of it.</summary>
@@ -43,7 +48,10 @@ public class SearchBoxTests
         Assert.Equal(field.X + field.Width + search.ClearSpacing, cross.X, 1);
     }
 
-    /// <summary>A box left at its own width is as wide as its hint while it shows it, and as its words once it holds any.</summary>
+    /// <summary>
+    ///     A box left at its own width is as wide as its hint while it shows it, with no room for the hidden cross, and as
+    ///     its words and the cross once it holds any.
+    /// </summary>
     [Fact]
     public void ABoxAtItsOwnWidthFitsItsHintOrItsWords()
     {
@@ -51,7 +59,9 @@ public class SearchBoxTests
         var easel = new Easel(search, 1000f, 60f);
         easel.Draw(1000f, 60f);
         var empty = search.DesiredSize.X;
-        Assert.True(empty >= easel.WidthOf("Search for a block") + search.ClearSpacing + search.ClearSize + search.Padding.Horizontal, $"the box asks for {empty}");
+        var field = (TextBox)search.Keyboard;
+        Assert.Equal(field.Padding.Horizontal + field.HintWidth + search.Padding.Horizontal, empty, 1);
+        Assert.True(empty >= easel.WidthOf("Search for a block"), $"the box asks for {empty}");
 
         search.Text = "air";
         easel.Draw(1000f, 60f);

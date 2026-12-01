@@ -75,7 +75,7 @@ public class DropDownTests
         Assert.Equal("Hard", Shown(scene.DropDown));
     }
 
-    /// <summary>An empty search box holding the keyboard shows no hint, and asks for no room for it.</summary>
+    /// <summary>An empty search box holding the keyboard shows no hint and no cross, and asks for no room for either.</summary>
     [Fact]
     public void ASearchBoxHoldingTheKeyboardAsksNoRoomForItsHint()
     {
@@ -87,8 +87,7 @@ public class DropDownTests
 
         var search = Assert.IsType<SearchBox>(scene.Hard.Menu.Header);
         Assert.Same(search.Keyboard, scene.Workspace.Input.Focused);
-        var aside = search.ClearSpacing + search.ClearSize + search.Padding.Horizontal;
-        Assert.Equal(search.Keyboard.DesiredSize.X + aside, search.DesiredSize.X, 1);
+        Assert.Equal(search.Keyboard.DesiredSize.X + search.Padding.Horizontal, search.DesiredSize.X, 1);
         Assert.True(search.Keyboard.DesiredSize.X < ((TextBox)search.Keyboard).HintWidth);
     }
 
@@ -595,9 +594,9 @@ public class DropDownTests
         return Words(dropDown).Text;
     }
 
-    static Text.Label Words(DropDown dropDown)
+    static Label Words(DropDown dropDown)
     {
-        return (Text.Label)dropDown.GetVisualChild(0);
+        return (Label)dropDown.GetVisualChild(0);
     }
 
     /// <summary>A drop-down of four difficulties in a window on a workspace, counting the player's changes.</summary>

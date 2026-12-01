@@ -487,7 +487,7 @@ namespace Lumel.Styling
         {
             Base =
             {
-                Background = GameColors.Page, Border = GameColors.Line, Padding = new Thickness(12f, 8f, 8f, 8f), BoxStyle = SearchBoxField, ClearSymbol = "x",
+                Background = GameColors.Page, Border = GameColors.Line, Padding = new Thickness(12f, 8f), BoxStyle = SearchBoxField, ClearSymbol = "x",
                 ClearSize = 20f, ClearSpacing = 8f
             },
             Focused = { Border = GameColors.ControlEdgeHot }
