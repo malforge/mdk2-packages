@@ -50,7 +50,7 @@ dotnet add package Mal.MdkModMixin.SprocketModSupport
 Add this to your `.csproj` file:
 
 ```xml
-<PackageReference Include="Mal.MdkModMixin.SprocketModSupport" Version="1.0.0-beta.1" />
+<PackageReference Include="Mal.MdkModMixin.SprocketModSupport" Version="1.0.0-beta.2" />
 ```
 
 ---
