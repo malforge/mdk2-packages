@@ -1,6 +1,10 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.12
+  A span class can have a SpanRenderer (SpanLook.Renderer), which measures and draws its words in place of the text:
+  rich text breaks and trims the span as any other, and tells the renderer which pieces start and end it. Code is
+  drawn by a CodeSpanRenderer, which a span class can use too.
 - 1.0.0-beta.11
   Fenced code blocks (``` or ~~~): lines taken as written on one box across the width (RichTextLook.CodeBlockPadding).
   A code pill the line breaks is square where it breaks. RichText.TextWrapping: Trim shows the first line cut short with
@@ -42,4 +46,4 @@
 
 ---
 
-*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-11-30*
+*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-01*
