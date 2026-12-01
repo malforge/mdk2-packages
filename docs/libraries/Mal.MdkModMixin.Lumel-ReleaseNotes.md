@@ -1,6 +1,9 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.16
+  A search box makes room for its cross only while the cross shows: at its own width it is as wide as its hint while
+  empty, and given its width its field runs across the box until the cross comes.
 - 1.0.0-beta.15
   A search box draws its own plate and edge, with its cross inside them at the right end, in room kept while the box
   is empty, so it never changes width as the cross comes and goes; at its own width it is as wide as what it
