@@ -88,8 +88,14 @@ namespace Lumel.Text
         Tone _pieceTone;
         Link _pieceLink;
         Color? _pieceSpanInk;
-        bool _pieceCode;
+        SpanRenderer _pieceRenderer;
+        Run _pieceRun;
         bool _pieceWrapped;
+
+        // Set just before the piece being built is ended at a line break inside its span, which carries on below.
+        bool _pieceCarries;
+
+        readonly CodeSpanRenderer _code = new CodeSpanRenderer();
 
         bool _emphasized;
 
@@ -185,6 +191,9 @@ namespace Lumel.Text
             CodeShape = text.CodeShape ?? BoxShape.Rectangle;
             CodeBlockPadding = text.CodeBlockPadding ?? default(Thickness);
             CodePadding = text.CodePadding ?? default(Thickness);
+            _code.Padding = CodePadding;
+            _code.Background = CodeBackground;
+            _code.Shape = CodeShape;
             LinkUnderlineThickness = text.LinkUnderlineThickness ?? 0f;
             UnderlineOffset = text.UnderlineOffset ?? 0.85f;
 
@@ -791,25 +800,22 @@ namespace Lumel.Text
             if (_hasDottedLinks)
                 DrawUnderlines(g, room, true);
 
-            var padding = _codePadding;
             foreach (var piece in _pieces)
             {
-                if (piece.Code && CodeBackground.HasValue)
-                {
-                    var box = new RectangleF(room.X + piece.At.X - padding.Left, room.Y + piece.At.Y - padding.Top, piece.Box.X + padding.Horizontal,
-                        piece.Box.Y + padding.Vertical);
-                    if (CodeShape == BoxShape.Pill)
-                        g.FillPill(box, CodeBackground.Value, !piece.WrapsBefore, !piece.WrapsAfter);
-                    else
-                        g.Fill(box, CodeBackground.Value);
-                }
-
                 if (piece.Image != null)
                     piece.Image.Draw(g, new RectangleF(room.X + piece.At.X + (piece.Box.X - piece.Drawn.X) * 0.5f,
                         room.Y + piece.At.Y + (piece.Box.Y - piece.Drawn.Y) * 0.5f, piece.Drawn.X, piece.Drawn.Y), piece.Tinted ? InkOf(piece) : Color.White, piece.Turn);
+                else if (piece.Renderer != null)
+                    piece.Renderer.Draw(g, piece.Text, SpanPieceOf(piece), new RectangleF(room.X + piece.At.X, room.Y + piece.At.Y, piece.Box.X, piece.Box.Y), InkOf(piece));
                 else
                     g.DrawText(piece.Font, piece.Text, new Vector2(room.X + piece.At.X, room.Y + piece.At.Y), piece.Size, InkOf(piece));
             }
+        }
+
+        /// <summary>Returns what a span renderer is told of <paramref name="piece" />.</summary>
+        static SpanPiece SpanPieceOf(Piece piece)
+        {
+            return new SpanPiece(piece.Class, piece.Font, piece.Size, !piece.WrapsBefore, !piece.WrapsAfter);
         }
 
         /// <summary>Returns the color <paramref name="piece" /> is drawn in.</summary>
@@ -1384,7 +1390,7 @@ namespace Lumel.Text
 
                     if (_trimming && width < Unbounded && x + box.X > width)
                     {
-                        Begin(x, FaceFor(run, heading), size, ToneOf(run, LiveLink(run), heading), LiveLink(run), false, null);
+                        Begin(x, FaceFor(run, heading), size, ToneOf(run, LiveLink(run), heading), LiveLink(run), null, run, null);
                         Cut(g, "", 0, 0, y, width, ref x, ref widest);
                         break;
                     }
@@ -1425,7 +1431,8 @@ namespace Lumel.Text
 
                 var link = LiveLink(run);
                 var tone = ToneOf(run, link, heading);
-                var code = (run.Kind & RunKind.Code) != 0;
+                var renderer = RendererOf(run);
+                var keepsWhole = renderer != null && renderer.KeepsWhole;
                 var spanInk = run.Color ?? _spans.Find(run.Class)?.Color;
                 var font = FaceFor(run, heading);
                 var text = run.Slot == null ? run.Text : _arguments == null ? "" : _arguments.Get(run.Slot);
@@ -1439,12 +1446,12 @@ namespace Lumel.Text
                         if (!empty)
                         {
                             // A link's piece ends at its last word, so that its fill and the room that presses it
-                            // stop there too; so does code's, so that its box does.
-                            if (_piece.Length > 0 && (_pieceLink != link || _pieceCode != code))
+                            // stop there too; so does a rendered span's, so that what its renderer draws does.
+                            if (_piece.Length > 0 && (_pieceLink != link || !Continues(renderer, run)))
                                 End(g, y, false, ref x, ref widest);
 
                             if (_piece.Length == 0)
-                                Begin(x, font, size, tone, link, code, spanInk);
+                                Begin(x, font, size, tone, link, renderer, run, spanInk);
 
                             _piece.Append(' ');
                         }
@@ -1453,44 +1460,36 @@ namespace Lumel.Text
                         continue;
                     }
 
-                    var end = text.IndexOf(' ', i);
+                    var end = keepsWhole ? text.Length : text.IndexOf(' ', i);
                     if (end < 0)
                         end = text.Length;
 
-                    if (_piece.Length > 0 && (_pieceTone != tone || _pieceFont != font || _pieceLink != link || _pieceCode != code || _pieceSpanInk != spanInk))
+                    if (_piece.Length > 0 && (_pieceTone != tone || _pieceFont != font || _pieceLink != link || !Continues(renderer, run) || _pieceSpanInk != spanInk))
                         End(g, y, false, ref x, ref widest);
 
-                    if ((!empty || _trimming) && width < Unbounded && !Fits(g, text, i, end, joins, font, size, code, x, end == text.Length ? width - Tail(g, block, r + 1, size, heading) : width))
+                    if (_piece.Length == 0)
+                        Begin(x, font, size, tone, link, renderer, run, spanInk);
+
+                    if ((!empty || _trimming) && width < Unbounded && !Fits(g, text, i, end, joins, end == text.Length ? width - Tail(g, block, r + 1, size, heading) : width))
                     {
                         if (_trimming)
                         {
-                            if (_piece.Length == 0)
-                                Begin(x, font, size, tone, link, code, spanInk);
-
                             Cut(g, text, i, end, y, width, ref x, ref widest);
                             break;
                         }
 
-                        var codeWraps = code && _pieceCode && _piece.Length > 0;
+                        var count = _pieces.Count;
+                        _pieceCarries = renderer != null;
                         End(g, y, true, ref x, ref widest);
-                        if (codeWraps)
-                        {
-                            var cut = _pieces[_pieces.Count - 1];
-                            cut.WrapsAfter = true;
-                            _pieces[_pieces.Count - 1] = cut;
-                        }
-
-                        _pieceWrapped = codeWraps;
+                        _pieceWrapped = renderer != null && _pieces.Count > count;
                         Settle(line, x, width, align, y, tall, pictured);
                         line = _pieces.Count;
                         y += tall;
                         tall = size;
                         pictured = false;
                         x = start;
+                        Begin(x, font, size, tone, link, renderer, run, spanInk);
                     }
-
-                    if (_piece.Length == 0)
-                        Begin(x, font, size, tone, link, code, spanInk);
 
                     Shown(_piece, text, i, end, joins);
                     empty = false;
@@ -1591,19 +1590,18 @@ namespace Lumel.Text
         /// </summary>
         void Cut(IGraphics g, string text, int from, int end, float y, float width, ref float x, ref float widest)
         {
-            var limit = width - (_pieceCode ? _codePadding.Right : 0f);
             var low = 0;
             var high = end - from;
             while (low < high)
             {
                 var middle = (low + high + 1) / 2;
-                if (FitsCut(g, text, from, middle, limit))
+                if (FitsCut(g, text, from, middle, width))
                     low = middle;
                 else
                     high = middle - 1;
             }
 
-            while (low == 0 && _piece.Length > 0 && !FitsCut(g, text, from, 0, limit))
+            while (low == 0 && _piece.Length > 0 && !FitsCut(g, text, from, 0, width))
                 _piece.Length--;
 
             _piece.Append(text, from, low).Append(Ellipsis);
@@ -1619,17 +1617,18 @@ namespace Lumel.Text
         {
             _probe.Clear();
             _probe.Append(_piece).Append(text, from, count).Append(Ellipsis);
-            return _pieceX + g.MeasureText(_pieceFont, _probe, _pieceSize).X <= limit;
+            return _pieceX + WidthOf(g, _probe, true) <= limit;
         }
 
         /// <summary>
-        ///     Starts a piece at <paramref name="x" />; for <paramref name="code" />, the text starts past the room its
-        ///     box needs.
+        ///     Starts a piece of <paramref name="run" /> at <paramref name="x" />, drawn by <paramref name="renderer" />
+        ///     where it is given.
         /// </summary>
-        void Begin(float x, string font, float size, Tone tone, Link link, bool code, Color? spanInk)
+        void Begin(float x, string font, float size, Tone tone, Link link, SpanRenderer renderer, Run run, Color? spanInk)
         {
-            _pieceX = code ? x + _codePadding.Left : x;
-            _pieceCode = code;
+            _pieceX = x;
+            _pieceRenderer = renderer;
+            _pieceRun = run;
             _pieceFont = font;
             _pieceSize = size;
             _pieceTone = tone;
@@ -1657,10 +1656,10 @@ namespace Lumel.Text
             _probe.Append(words);
 
             piece.Text = words;
-            piece.Box.X = g.MeasureText(piece.Font, _probe, piece.Size).X;
+            piece.Box.X = piece.Renderer == null ? g.MeasureText(piece.Font, _probe, piece.Size).X : piece.Renderer.Measure(g, _probe, SpanPieceOf(piece));
             _pieces[last] = piece;
 
-            x = piece.At.X + piece.Box.X + (piece.Code ? _codePadding.Right : 0f);
+            x = piece.At.X + piece.Box.X;
         }
 
         /// <summary>
@@ -1694,14 +1693,54 @@ namespace Lumel.Text
         ///     after the piece being built.
         /// </summary>
         /// <remarks>Measures the piece with the word on it, because the game spaces a string as a whole and a sum of its words' widths is short of it.</remarks>
-        bool Fits(IGraphics g, string text, int start, int end, bool joins, string font, float size, bool code, float x, float width)
+        bool Fits(IGraphics g, string text, int start, int end, bool joins, float width)
         {
             _probe.Clear();
             _probe.Append(_piece);
             Shown(_probe, text, start, end, joins);
 
-            var from = _piece.Length > 0 ? _pieceX : x + (code ? _codePadding.Left : 0f);
-            return from + g.MeasureText(font, _probe, size).X + (code ? _codePadding.Right : 0f) <= width;
+            return _pieceX + WidthOf(g, _probe, IsLastWord(text, end)) <= width;
+        }
+
+        /// <summary>
+        ///     Returns how wide <paramref name="words" /> are drawn as the piece being built, which ends its span where
+        ///     <paramref name="endsSpan" /> is true.
+        /// </summary>
+        float WidthOf(IGraphics g, StringBuilder words, bool endsSpan)
+        {
+            return _pieceRenderer == null
+                ? g.MeasureText(_pieceFont, words, _pieceSize).X
+                : _pieceRenderer.Measure(g, words, new SpanPiece(_pieceRun.Class, _pieceFont, _pieceSize, !_pieceWrapped, endsSpan));
+        }
+
+        /// <summary>Returns true if nothing but spaces follows <paramref name="end" /> in <paramref name="text" />.</summary>
+        static bool IsLastWord(string text, int end)
+        {
+            for (var i = end; i < text.Length; i++)
+            {
+                if (text[i] != ' ')
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        ///     Returns the renderer that draws <paramref name="run" />: its span class's, else the code renderer for code,
+        ///     else null for words the text draws itself.
+        /// </summary>
+        SpanRenderer RendererOf(Run run)
+        {
+            return _spans.Find(run.Class)?.Renderer ?? ((run.Kind & RunKind.Code) != 0 ? _code : null);
+        }
+
+        /// <summary>
+        ///     Returns true if words drawn by <paramref name="renderer" /> from <paramref name="run" /> belong in the piece
+        ///     being built: words the text draws itself join any such piece, and a renderer's join its own span's.
+        /// </summary>
+        bool Continues(SpanRenderer renderer, Run run)
+        {
+            return _pieceRenderer == renderer && (renderer == null || _pieceRun == run);
         }
 
         /// <summary>
@@ -1732,13 +1771,23 @@ namespace Lumel.Text
 
                 var text = run.Slot == null ? run.Text : _arguments == null ? "" : _arguments.Get(run.Slot);
                 var joins = run.Slot == null ? run.HasNoBreakSpace : text.IndexOf(Run.NoBreakSpace) >= 0;
+                var renderer = RendererOf(run);
                 var space = text.IndexOf(' ');
+                if (space > 0 && renderer != null && renderer.KeepsWhole)
+                {
+                    var whole = text.TrimEnd(' ').Length;
+                    space = whole < text.Length ? whole : -1;
+                }
+
                 var end = space < 0 ? text.Length : space;
                 if (end > 0)
                 {
                     _tail.Clear();
                     Shown(_tail, text, 0, end, joins);
-                    tail += g.MeasureText(FaceFor(run, heading), _tail, size).X;
+                    var font = FaceFor(run, heading);
+                    tail += renderer == null
+                        ? g.MeasureText(font, _tail, size).X
+                        : renderer.Measure(g, _tail, new SpanPiece(run.Class, font, size, true, IsLastWord(text, end)));
                 }
 
                 if (space >= 0)
@@ -1784,6 +1833,9 @@ namespace Lumel.Text
         /// </summary>
         void End(IGraphics g, float y, bool endsLine, ref float x, ref float widest)
         {
+            var carries = _pieceCarries;
+            _pieceCarries = false;
+
             if (endsLine)
             {
                 while (_piece.Length > 0 && _piece[_piece.Length - 1] == ' ')
@@ -1793,12 +1845,28 @@ namespace Lumel.Text
             if (_piece.Length == 0)
                 return;
 
-            var advance = g.MeasureText(_pieceFont, _piece, _pieceSize).X;
-            _pieces.Add(new Piece { Text = _piece.ToString(), At = new Vector2(_pieceX, y), Font = _pieceFont, Size = _pieceSize, Tone = _pieceTone, Link = _pieceLink, LinkInk = _links.Find(_pieceLink?.Class)?.Color, SpanInk = _pieceSpanInk, Code = _pieceCode, WrapsBefore = _pieceWrapped, Box = new Vector2(advance, _pieceSize), Lead = _pieceLink == null ? 0f : LeadOf(g) });
+            var advance = WidthOf(g, _piece, !carries);
+            _pieces.Add(new Piece
+            {
+                Text = _piece.ToString(),
+                At = new Vector2(_pieceX, y),
+                Font = _pieceFont,
+                Size = _pieceSize,
+                Tone = _pieceTone,
+                Link = _pieceLink,
+                LinkInk = _links.Find(_pieceLink?.Class)?.Color,
+                SpanInk = _pieceSpanInk,
+                Renderer = _pieceRenderer,
+                Class = _pieceRenderer == null ? null : _pieceRun.Class,
+                WrapsBefore = _pieceWrapped,
+                WrapsAfter = carries,
+                Box = new Vector2(advance, _pieceSize),
+                Lead = _pieceLink == null ? 0f : LeadOf(g)
+            });
             _piece.Clear();
             _pieceWrapped = false;
 
-            x = _pieceX + advance + (_pieceCode ? _codePadding.Right : 0f);
+            x = _pieceX + advance;
             if (x > widest)
                 widest = x;
         }
@@ -1860,17 +1928,21 @@ namespace Lumel.Text
             /// <summary>The link the text belongs to, or null.</summary>
             public Link Link;
 
-            /// <summary>Whether the words are code, drawn on a box of their own.</summary>
-            public bool Code;
+            /// <summary>What draws the words in place of the text, or null for words the text draws itself.</summary>
+            public SpanRenderer Renderer;
 
-            /// <summary>Whether these words of code carry on a span that the line above broke.</summary>
+            /// <summary>The class of the span a renderer draws, or null.</summary>
+            public string Class;
+
+            /// <summary>Whether a renderer's words carry on a span that the line above broke.</summary>
             public bool WrapsBefore;
 
-            /// <summary>Whether these words of code are broken off at the end of their line, the span carrying on below.</summary>
+            /// <summary>Whether a renderer's words are broken off at the end of their line, the span carrying on below.</summary>
             public bool WrapsAfter;
 
             /// <summary>
-            ///     The size the piece is drawn at: an image's size, or the text's width and its line's height.
+            ///     The size the piece is drawn at: an image's size, or the width of its words, as a renderer measured them where
+            ///     one draws them, and its line's height.
             /// </summary>
             public Vector2 Box;
 

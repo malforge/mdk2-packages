@@ -8,6 +8,7 @@ namespace Lumel.Text
     {
         readonly Action _changed;
         Color? _color;
+        SpanRenderer _renderer;
 
         /// <summary>
         ///     Creates a look that sets nothing and calls <paramref name="changed" /> whenever anything it sets
@@ -29,16 +30,31 @@ namespace Lumel.Text
             }
         }
 
+        /// <summary>
+        ///     Gets or sets what measures and draws the span's words in place of the text, or null to leave them to the
+        ///     looks beneath.
+        /// </summary>
+        public SpanRenderer Renderer
+        {
+            get { return _renderer; }
+            set
+            {
+                _renderer = value;
+                _changed?.Invoke();
+            }
+        }
+
         /// <summary>Applies everything <paramref name="over" /> sets on top of what this look sets.</summary>
         public void Merge(SpanLook over)
         {
             _color = over._color ?? _color;
+            _renderer = over._renderer ?? _renderer;
         }
 
         /// <summary>Returns true if this look sets exactly what <paramref name="other" /> sets.</summary>
         public bool SetsSameAs(SpanLook other)
         {
-            return _color == other._color;
+            return _color == other._color && _renderer == other._renderer;
         }
     }
 }
