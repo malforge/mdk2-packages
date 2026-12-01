@@ -1611,10 +1611,11 @@ namespace Sprocket.ModSupport
     {
         static readonly ISprocketWiring Wiring = new Key();
         readonly List<Action<SprocketTask>> _ending = new List<Action<SprocketTask>>();
-        Action<string, string, string> _heard;
+        Action<string, string, string, string> _heard;
         Action _poll;
         Action<SprocketCancel> _forward;
         string _stuck;
+        string _stuckKey;
         bool _stopped;
 
         /// <summary>Occurs when Sprocket stops the task, with the reason it stopped it.</summary>
@@ -1696,13 +1697,15 @@ namespace Sprocket.ModSupport
         /// once it is moving again, which clears the reason. Ignored once the task has ended, and when
         /// <paramref name="message" /> is the one already given.
         /// </remarks>
-        public void Stuck(string message)
+        public void Stuck(SprocketText message)
         {
-            if (IsEnded || _stuck == message)
+            var said = message.Says();
+            if (IsEnded || _stuck == said && _stuckKey == message.Key)
                 return;
 
-            _stuck = message;
-            _heard?.Invoke(SprocketWire.Stuck, null, message);
+            _stuck = said;
+            _stuckKey = message.Key;
+            _heard?.Invoke(SprocketWire.Stuck, null, said, message.Key);
         }
 
         /// <summary>Returns a task that runs this one, then the one <paramref name="next" /> makes once this one has completed.</summary>
@@ -1874,20 +1877,20 @@ namespace Sprocket.ModSupport
         {
             return new Dictionary<string, object>
             {
-                { SprocketWire.Hear, (Action<Action<string, string, string>>)Heard },
+                { SprocketWire.Hear, (Action<Action<string, string, string, string>>)Heard },
                 { SprocketWire.Cancel, (Action<bool, string>)((final, cause) => Request(new SprocketCancel(Wiring, Cause(cause)))) },
                 { SprocketWire.Poll, (Action)(() => _poll?.Invoke()) }
             };
         }
 
         /// <summary>Has <paramref name="heard" /> told how the task ends, at once where it has already ended.</summary>
-        void Heard(Action<string, string, string> heard)
+        void Heard(Action<string, string, string, string> heard)
         {
             _heard = heard;
             if (IsEnded)
                 Tell();
             else if (_stuck != null)
-                heard(SprocketWire.Stuck, null, _stuck);
+                heard(SprocketWire.Stuck, null, _stuck, _stuckKey);
         }
 
         /// <summary>Stops the task, through whatever it is waiting on now.</summary>
@@ -1974,7 +1977,7 @@ namespace Sprocket.ModSupport
         /// <summary>Tells Sprocket how the task ended, where it is listening.</summary>
         void Tell()
         {
-            _heard?.Invoke(Outcome, Failure.Id, Failure.Message);
+            _heard?.Invoke(Outcome, Failure.Id, Failure.Message, Failure.Key);
         }
 
         /// <summary>The cause the word <paramref name="cause" /> names, as Sprocket sends it.</summary>
@@ -2068,6 +2071,7 @@ namespace Sprocket.ModSupport
             SprocketIds.Check(id, "Failure id");
             Id = id;
             _message = message.Says;
+            Key = message.Key;
         }
 
         /// <summary>Gets the id programs catch the failure by, in the mod's namespace.</summary>
@@ -2076,6 +2080,9 @@ namespace Sprocket.ModSupport
         /// <summary>Gets the message players read, in their language where the mod gave it as a <c>MyStringId</c>.</summary>
         /// <remarks>Empty for an empty failure, made with <c>default(SprocketFailure)</c>.</remarks>
         public string Message => _message?.Invoke() ?? "";
+
+        /// <summary>Gets the name of the mod's own text the message is, which Sprocket looks up in each player's language; null for plain words.</summary>
+        public string Key { get; }
     }
 
     /// <summary>Names one of Sprocket's own headings, under which a mod's members are listed beside the game's members of the same sort.</summary>
@@ -2180,21 +2187,25 @@ namespace Sprocket.ModSupport
     {
         readonly Func<string> _says;
 
-        SprocketText(Func<string> says)
+        SprocketText(Func<string> says, string key)
         {
             _says = says;
+            Key = key;
         }
 
         /// <summary>Gets the function that returns the words, which Sprocket calls each time it shows them.</summary>
         public Func<string> Says => _says ?? (() => "");
 
+        /// <summary>Gets the name of the mod's own text these words are, which Sprocket looks up in each player's language; null for plain words.</summary>
+        public string Key { get; }
+
         /// <summary>Converts the plain text <paramref name="text" /> to words that read the same in every language.</summary>
         /// <param name="text">The text.</param>
-        public static implicit operator SprocketText(string text) => new SprocketText(() => text);
+        public static implicit operator SprocketText(string text) => new SprocketText(() => text, null);
 
         /// <summary>Converts the text that <paramref name="key" /> names in the mod's own texts to words read in the player's language.</summary>
         /// <param name="key">The text's key in the mod's own texts.</param>
-        public static implicit operator SprocketText(MyStringId key) => new SprocketText(() => MyTexts.GetString(key));
+        public static implicit operator SprocketText(MyStringId key) => new SprocketText(() => MyTexts.GetString(key), key.String);
     }
 
     /// <summary>The naming convention every id a mod gives Sprocket keeps: lowercase words joined by underscores.</summary>
