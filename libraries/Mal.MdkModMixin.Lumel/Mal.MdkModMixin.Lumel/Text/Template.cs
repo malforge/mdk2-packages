@@ -15,15 +15,28 @@ namespace Lumel.Text
 
         /// <summary>
         ///     Parses <paramref name="template" /> as markdown-lite into a document, with each slot becoming a run
-        ///     whose text is the argument of that name.
+        ///     whose text is the argument of that name, reading a span's class as words.
         /// </summary>
         /// <remarks>
         ///     Parsed once, however often its arguments change: <see cref="RichText" /> puts them in as it lays the words out.
         /// </remarks>
         public static Document Parse(string template)
         {
+            return Parse(template, false);
+        }
+
+        /// <summary>
+        ///     Parses <paramref name="template" /> as markdown-lite into a document, with each slot becoming a run whose text
+        ///     is the argument of that name, reading <c>{.name}</c> after a span's words as its class if
+        ///     <paramref name="spanClasses" /> is true, and as words otherwise.
+        /// </summary>
+        /// <remarks>
+        ///     Parsed once, however often its arguments change: <see cref="RichText" /> puts them in as it lays the words out.
+        /// </remarks>
+        public static Document Parse(string template, bool spanClasses)
+        {
             var names = new List<string>();
-            var document = Markdown.Parse(Marked(template ?? "", names));
+            var document = Markdown.Parse(Marked(template ?? "", names), spanClasses);
 
             if (names.Count == 0)
                 return document;

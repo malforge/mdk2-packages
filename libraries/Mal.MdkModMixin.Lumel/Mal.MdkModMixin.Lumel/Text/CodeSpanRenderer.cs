@@ -22,9 +22,9 @@ namespace Lumel.Text
         public BoxShape Shape { get; set; }
 
         /// <inheritdoc />
-        public override float Measure(IGraphics g, StringBuilder words, SpanPiece piece)
+        public override SpanSize Measure(IGraphics g, StringBuilder words, SpanPiece piece)
         {
-            return Padding.Left + g.MeasureText(piece.Font, words, piece.Size).X + Padding.Right;
+            return new SpanSize(Padding.Left + g.MeasureText(piece.Font, words, piece.Size).X + Padding.Right);
         }
 
         /// <inheritdoc />

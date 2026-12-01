@@ -35,6 +35,7 @@ namespace Lumel.Text
         Color? _quoteBarColor;
         float? _quoteBarWidth;
         float? _quoteIndent;
+        bool? _readsSpanClasses;
         Color? _ruleColor;
         float? _ruleThickness;
         Color? _strongColor;
@@ -508,6 +509,21 @@ namespace Lumel.Text
         /// </summary>
         public SpanLooks Spans { get; }
 
+        /// <summary>
+        ///     Gets or sets whether markdown given to the text reads a span's class, as <c>[words]{.class}</c>, or null to
+        ///     inherit it from the looks beneath.
+        /// </summary>
+        /// <remarks>Turn it on only for markdown whose words from players are escaped, since a class can change how they are drawn.</remarks>
+        public bool? ReadsSpanClasses
+        {
+            get { return _readsSpanClasses; }
+            set
+            {
+                _readsSpanClasses = value;
+                OnChanged();
+            }
+        }
+
         /// <inheritdoc />
         public override void Merge(ElementLook over)
         {
@@ -546,6 +562,7 @@ namespace Lumel.Text
             _linkBackground = look._linkBackground ?? _linkBackground;
             _codeBackground = look._codeBackground ?? _codeBackground;
             _codeShape = look._codeShape ?? _codeShape;
+            _readsSpanClasses = look._readsSpanClasses ?? _readsSpanClasses;
             _codeBlockPadding = look._codeBlockPadding ?? _codeBlockPadding;
             _codePadding = look._codePadding ?? _codePadding;
             _linkUnderlineThickness = look._linkUnderlineThickness ?? _linkUnderlineThickness;
@@ -589,6 +606,7 @@ namespace Lumel.Text
             _linkBackground = null;
             _codeBackground = null;
             _codeShape = null;
+            _readsSpanClasses = null;
             _codeBlockPadding = null;
             _codePadding = null;
             _linkUnderlineThickness = null;

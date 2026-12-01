@@ -43,6 +43,10 @@ namespace Lumel.Text
 
         Document _document;
         string _markdown;
+
+        // Whether the markdown waits to be parsed, which happens once the look says whether it reads span classes.
+        bool _parsePending;
+        bool _readsSpanClasses;
         Arguments _arguments;
         string _font = MyFontEnum.White;
         string _codeFont = MyFontEnum.White;
@@ -94,6 +98,10 @@ namespace Lumel.Text
 
         // Set just before the piece being built is ended at a line break inside its span, which carries on below.
         bool _pieceCarries;
+
+        // How far the rendered spans on the line being laid out reach above and below it.
+        float _lineAbove;
+        float _lineBelow;
 
         readonly CodeSpanRenderer _code = new CodeSpanRenderer();
 
@@ -191,6 +199,7 @@ namespace Lumel.Text
             CodeShape = text.CodeShape ?? BoxShape.Rectangle;
             CodeBlockPadding = text.CodeBlockPadding ?? default(Thickness);
             CodePadding = text.CodePadding ?? default(Thickness);
+            ReadsSpanClasses = text.ReadsSpanClasses ?? false;
             _code.Padding = CodePadding;
             _code.Background = CodeBackground;
             _code.Shape = CodeShape;
@@ -212,21 +221,28 @@ namespace Lumel.Text
         /// <summary>Gets or sets the document shown, or null to show nothing.</summary>
         public Document Document
         {
-            get { return _document; }
+            get
+            {
+                if (_parsePending)
+                    Parse();
+
+                return _document;
+            }
             set
             {
-                if (_document == value)
+                if (!_parsePending && _document == value)
                     return;
 
                 _document = value;
                 _markdown = null;
+                _parsePending = false;
                 Relayout();
             }
         }
 
         /// <summary>
-        ///     Gets or sets the markdown-lite the document was parsed from, or null if the document was set directly;
-        ///     it is parsed again only when it changes.
+        ///     Gets or sets the markdown-lite the document is parsed from, or null if the document was set directly; it is
+        ///     parsed again only when it changes or <see cref="ReadsSpanClasses" /> does.
         /// </summary>
         public string Markdown
         {
@@ -236,9 +252,37 @@ namespace Lumel.Text
                 if (value == _markdown)
                     return;
 
-                Document = value == null ? null : Text.Markdown.Parse(value);
                 _markdown = value;
+                _document = null;
+                _parsePending = value != null;
+                Relayout();
             }
+        }
+
+        /// <summary>Gets whether <see cref="Markdown" /> reads a span's class, as <c>[words]{.class}</c>.</summary>
+        /// <remarks>Set by this text's looks.</remarks>
+        public bool ReadsSpanClasses
+        {
+            get { return _readsSpanClasses; }
+            private set
+            {
+                if (_readsSpanClasses == value)
+                    return;
+
+                _readsSpanClasses = value;
+                if (_markdown == null)
+                    return;
+
+                _parsePending = true;
+                Relayout();
+            }
+        }
+
+        /// <summary>Parses <see cref="Markdown" /> into the document, reading span classes where the look says to.</summary>
+        void Parse()
+        {
+            _document = Text.Markdown.Parse(_markdown, _readsSpanClasses);
+            _parsePending = false;
         }
 
         /// <summary>
@@ -815,7 +859,7 @@ namespace Lumel.Text
         /// <summary>Returns what a span renderer is told of <paramref name="piece" />.</summary>
         static SpanPiece SpanPieceOf(Piece piece)
         {
-            return new SpanPiece(piece.Class, piece.Font, piece.Size, !piece.WrapsBefore, !piece.WrapsAfter);
+            return new SpanPiece(piece.Font, piece.Size, !piece.WrapsBefore, !piece.WrapsAfter);
         }
 
         /// <summary>Returns the color <paramref name="piece" /> is drawn in.</summary>
@@ -940,6 +984,12 @@ namespace Lumel.Text
             var y = 0f;
             var widest = 0f;
 
+            if (_parsePending)
+                Parse();
+
+            _lineAbove = 0f;
+            _lineBelow = 0f;
+
             if (_document == null)
             {
                 _laidOut = Vector2.Zero;
@@ -1026,21 +1076,20 @@ namespace Lumel.Text
                 }
 
                 var size = block.Kind == BlockKind.Heading ? HeadingSize(block.Level) : body;
-                var start = left;
+                var listed = block.Kind == BlockKind.BulletListItem || block.Kind == BlockKind.OrderedListItem;
+                float first;
+
+                Flow(g, block, listed ? left + indent : left, size, width, align, ref y, ref widest, out first);
 
                 if (block.Kind == BlockKind.BulletListItem)
                 {
-                    start = left + indent;
                     var side = _bulletSize ?? size / 5f;
-                    _marks.Add(new Mark { Where = new RectangleF(left + (indent - side) * 0.5f, y + (size - side) * 0.5f, side, side), Kind = MarkKind.Bullet });
+                    _marks.Add(new Mark { Where = new RectangleF(left + (indent - side) * 0.5f, first + (size - side) * 0.5f, side, side), Kind = MarkKind.Bullet });
                 }
                 else if (block.Kind == BlockKind.OrderedListItem)
                 {
-                    start = left + indent;
-                    _pieces.Add(new Piece { Text = block.Number + ".", At = new Vector2(left, y), Font = _font, Size = size, Tone = Tone.Plain });
+                    _pieces.Add(new Piece { Text = block.Number + ".", At = new Vector2(left, first), Font = _font, Size = size, Tone = Tone.Plain });
                 }
-
-                Flow(g, block, start, size, width, align, ref y, ref widest);
 
                 if (block.Kind == BlockKind.Heading && block.Level <= _underlinedHeadingLevel)
                 {
@@ -1248,8 +1297,9 @@ namespace Lumel.Text
                     var line = y;
                     var right = x + _wides[c];
                     var ignored = 0f;
+                    float first;
 
-                    Flow(g, row.Blocks[c], x, _fontSize, right, table.Columns[c].TextAlignment, ref line, ref ignored);
+                    Flow(g, row.Blocks[c], x, _fontSize, right, table.Columns[c].TextAlignment, ref line, ref ignored, out first);
                     if (line > bottom)
                         bottom = line;
 
@@ -1288,8 +1338,9 @@ namespace Lumel.Text
                     var pieces = _pieces.Count;
                     var line = 0f;
                     var natural = 0f;
+                    float first;
 
-                    Flow(g, row.Blocks[c], 0f, _fontSize, Unbounded, TextAlignment.Left, ref line, ref natural);
+                    Flow(g, row.Blocks[c], 0f, _fontSize, Unbounded, TextAlignment.Left, ref line, ref natural, out first);
                     _pieces.RemoveRange(pieces, _pieces.Count - pieces);
 
                     if (natural > _wides[c])
@@ -1349,9 +1400,14 @@ namespace Lumel.Text
         ///     <paramref name="start" />, wrapping at <paramref name="width" /> with each line aligned per
         ///     <paramref name="align" />, and moves <paramref name="y" /> below the last line.
         /// </summary>
-        /// <remarks>A line is as tall as <paramref name="size" />, or as its tallest image, and everything on it stands on its foot.</remarks>
-        void Flow(IGraphics g, Block block, float start, float size, float width, TextAlignment align, ref float y, ref float widest)
+        /// <remarks>
+        ///     A line is as tall as <paramref name="size" />, or as its tallest image, and everything on it stands on its
+        ///     foot; a rendered span that reaches above or below its line takes that room too. <paramref name="first" /> is
+        ///     where the words of the first line stand.
+        /// </remarks>
+        void Flow(IGraphics g, Block block, float start, float size, float width, TextAlignment align, ref float y, ref float widest, out float first)
         {
+            first = float.NaN;
             var heading = block.Kind == BlockKind.Heading || block.Kind == BlockKind.Cell && block.IsHeader;
             var x = start;
             var empty = true;
@@ -1369,9 +1425,8 @@ namespace Lumel.Text
                 if (run.IsBreak)
                 {
                     End(g, y, true, ref x, ref widest);
-                    Settle(line, x, width, align, y, tall, pictured);
+                    Close(line, x, width, align, size, tall, pictured, ref y, ref first);
                     line = _pieces.Count;
-                    y += tall;
                     tall = size;
                     pictured = false;
                     x = start;
@@ -1398,9 +1453,8 @@ namespace Lumel.Text
                     if (!empty && width < Unbounded && x + box.X + Tail(g, block, r + 1, size, heading) > width)
                     {
                         Trim(g, line, ref x);
-                        Settle(line, x, width, align, y, tall, pictured);
+                        Close(line, x, width, align, size, tall, pictured, ref y, ref first);
                         line = _pieces.Count;
-                        y += tall;
                         tall = size;
                         x = start;
                     }
@@ -1482,9 +1536,8 @@ namespace Lumel.Text
                         _pieceCarries = renderer != null;
                         End(g, y, true, ref x, ref widest);
                         _pieceWrapped = renderer != null && _pieces.Count > count;
-                        Settle(line, x, width, align, y, tall, pictured);
+                        Close(line, x, width, align, size, tall, pictured, ref y, ref first);
                         line = _pieces.Count;
-                        y += tall;
                         tall = size;
                         pictured = false;
                         x = start;
@@ -1498,8 +1551,24 @@ namespace Lumel.Text
             }
 
             End(g, y, true, ref x, ref widest);
-            Settle(line, x, width, align, y, tall, pictured);
-            y += tall;
+            Close(line, x, width, align, size, tall, pictured, ref y, ref first);
+        }
+
+        /// <summary>
+        ///     Ends the line of pieces from <paramref name="line" /> to <paramref name="end" />: sets it on the foot of a
+        ///     line <paramref name="tall" /> high under the reach above its pieces, sets <paramref name="first" /> to where
+        ///     its words of <paramref name="size" /> stand if it is unset, and moves <paramref name="y" /> below the line and
+        ///     the reach below its pieces.
+        /// </summary>
+        void Close(int line, float end, float width, TextAlignment align, float size, float tall, bool pictured, ref float y, ref float first)
+        {
+            Settle(line, end, width, align, y + _lineAbove, tall, pictured || _lineAbove > 0f);
+            if (float.IsNaN(first))
+                first = y + _lineAbove + tall - size;
+
+            y += _lineAbove + tall + _lineBelow;
+            _lineAbove = 0f;
+            _lineBelow = 0f;
         }
 
         /// <summary>Returns the link <paramref name="run" /> belongs to, or null if it has none or the link shows as plain words.</summary>
@@ -1617,7 +1686,7 @@ namespace Lumel.Text
         {
             _probe.Clear();
             _probe.Append(_piece).Append(text, from, count).Append(Ellipsis);
-            return _pieceX + WidthOf(g, _probe, true) <= limit;
+            return _pieceX + MeasureOf(g, _probe, true).Width <= limit;
         }
 
         /// <summary>
@@ -1656,7 +1725,7 @@ namespace Lumel.Text
             _probe.Append(words);
 
             piece.Text = words;
-            piece.Box.X = piece.Renderer == null ? g.MeasureText(piece.Font, _probe, piece.Size).X : piece.Renderer.Measure(g, _probe, SpanPieceOf(piece));
+            piece.Box.X = piece.Renderer == null ? g.MeasureText(piece.Font, _probe, piece.Size).X : piece.Renderer.Measure(g, _probe, SpanPieceOf(piece)).Width;
             _pieces[last] = piece;
 
             x = piece.At.X + piece.Box.X;
@@ -1699,18 +1768,18 @@ namespace Lumel.Text
             _probe.Append(_piece);
             Shown(_probe, text, start, end, joins);
 
-            return _pieceX + WidthOf(g, _probe, IsLastWord(text, end)) <= width;
+            return _pieceX + MeasureOf(g, _probe, _pieceRenderer != null && IsLastWord(text, end)).Width <= width;
         }
 
         /// <summary>
-        ///     Returns how wide <paramref name="words" /> are drawn as the piece being built, which ends its span where
+        ///     Returns the room <paramref name="words" /> take drawn as the piece being built, which ends its span where
         ///     <paramref name="endsSpan" /> is true.
         /// </summary>
-        float WidthOf(IGraphics g, StringBuilder words, bool endsSpan)
+        SpanSize MeasureOf(IGraphics g, StringBuilder words, bool endsSpan)
         {
             return _pieceRenderer == null
-                ? g.MeasureText(_pieceFont, words, _pieceSize).X
-                : _pieceRenderer.Measure(g, words, new SpanPiece(_pieceRun.Class, _pieceFont, _pieceSize, !_pieceWrapped, endsSpan));
+                ? new SpanSize(g.MeasureText(_pieceFont, words, _pieceSize).X)
+                : _pieceRenderer.Measure(g, words, new SpanPiece(_pieceFont, _pieceSize, !_pieceWrapped, endsSpan));
         }
 
         /// <summary>Returns true if nothing but spaces follows <paramref name="end" /> in <paramref name="text" />.</summary>
@@ -1787,7 +1856,7 @@ namespace Lumel.Text
                     var font = FaceFor(run, heading);
                     tail += renderer == null
                         ? g.MeasureText(font, _tail, size).X
-                        : renderer.Measure(g, _tail, new SpanPiece(run.Class, font, size, true, IsLastWord(text, end)));
+                        : renderer.Measure(g, _tail, new SpanPiece(font, size, true, IsLastWord(text, end))).Width;
                 }
 
                 if (space >= 0)
@@ -1845,7 +1914,13 @@ namespace Lumel.Text
             if (_piece.Length == 0)
                 return;
 
-            var advance = WidthOf(g, _piece, !carries);
+            var measured = MeasureOf(g, _piece, !carries);
+            var advance = measured.Width;
+            if (measured.Above > _lineAbove)
+                _lineAbove = measured.Above;
+            if (measured.Below > _lineBelow)
+                _lineBelow = measured.Below;
+
             _pieces.Add(new Piece
             {
                 Text = _piece.ToString(),
@@ -1857,7 +1932,6 @@ namespace Lumel.Text
                 LinkInk = _links.Find(_pieceLink?.Class)?.Color,
                 SpanInk = _pieceSpanInk,
                 Renderer = _pieceRenderer,
-                Class = _pieceRenderer == null ? null : _pieceRun.Class,
                 WrapsBefore = _pieceWrapped,
                 WrapsAfter = carries,
                 Box = new Vector2(advance, _pieceSize),
@@ -1930,9 +2004,6 @@ namespace Lumel.Text
 
             /// <summary>What draws the words in place of the text, or null for words the text draws itself.</summary>
             public SpanRenderer Renderer;
-
-            /// <summary>The class of the span a renderer draws, or null.</summary>
-            public string Class;
 
             /// <summary>Whether a renderer's words carry on a span that the line above broke.</summary>
             public bool WrapsBefore;

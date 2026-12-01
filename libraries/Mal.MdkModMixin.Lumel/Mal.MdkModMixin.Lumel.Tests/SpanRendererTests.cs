@@ -23,7 +23,6 @@ public class SpanRendererTests
 
         var drawn = Assert.Single(tags.Drawn);
         Assert.Equal("Bob", drawn.Words);
-        Assert.Equal("tag", drawn.Piece.Class);
         Assert.True(drawn.Piece.StartsSpan);
         Assert.True(drawn.Piece.EndsSpan);
         Assert.Equal(3 * Letter, drawn.Box.X, 2);
@@ -137,6 +136,73 @@ public class SpanRendererTests
         Assert.Equal(builtIn.Fills, classed.Fills);
     }
 
+    /// <summary>A line makes room for how far its spans reach above and below it, and its words stay level with the span's box.</summary>
+    [Fact]
+    public void ALineMakesRoomForItsSpansReach()
+    {
+        var tags = new Tags { Above = 4f, Below = 6f };
+        var text = Laid("aa bb cc [ff]{.tag} gg", 100f, tags);
+
+        var drawn = Assert.Single(tags.Drawn);
+        Assert.Equal(Size + 4f, drawn.Box.Y, 2);
+        Assert.Equal(Size + 4f + Size + 6f, text.DesiredSize.Y, 2);
+    }
+
+    /// <summary>A list item's bullet stands level with its first line's words, below the room a span reaches above them.</summary>
+    [Fact]
+    public void ABulletStandsWithItsFirstLinesWords()
+    {
+        var tags = new Tags { Above = 4f };
+        var g = new Recording(new RectangleF(0f, 0f, 400f, 400f));
+        Lay(new RichText
+        {
+            Base = { FontSize = Size, BulletSize = 4f, Spans = { ["tag"] = { Renderer = tags } } },
+            Document = Markdown.Parse("- [aa]{.tag}", true)
+        }, g);
+
+        var bullet = Assert.Single(g.Fills);
+        Assert.Equal(4f + (Size - 4f) * 0.5f, bullet.Y, 2);
+    }
+
+    /// <summary>Markdown given to rich text reads span classes where its look says to, and reads them as words otherwise.</summary>
+    [Fact]
+    public void MarkdownReadsClassesWhereTheLookSays()
+    {
+        var tags = new Tags();
+        var text = new RichText
+        {
+            Base = { FontSize = Size, ReadsSpanClasses = true, Spans = { ["tag"] = { Renderer = tags } } },
+            Markdown = "Hi [Bob]{.tag}"
+        };
+        var g = new Recording(new RectangleF(0f, 0f, 400f, 400f));
+        Lay(text, g);
+
+        Assert.Equal("Bob", Assert.Single(tags.Drawn).Words);
+
+        tags.Drawn.Clear();
+        text.Base.ReadsSpanClasses = false;
+        Lay(text, g);
+
+        Assert.Empty(tags.Drawn);
+    }
+
+    /// <summary>A template parsed to read span classes gives a slot inside a span to the span's renderer.</summary>
+    [Fact]
+    public void ATemplateReadsClassesWhereAsked()
+    {
+        var tags = new Tags();
+        var arguments = new Arguments();
+        arguments.Set("who", "Bob");
+        Lay(new RichText
+        {
+            Base = { FontSize = Size, Spans = { ["tag"] = { Renderer = tags } } },
+            Document = Template.Parse("Hi [{who}]{.tag}", true),
+            Arguments = arguments
+        }, new Recording(new RectangleF(0f, 0f, 400f, 400f)));
+
+        Assert.Equal("Bob", Assert.Single(tags.Drawn).Words);
+    }
+
     static RichText Laid(string markdown, float width, Tags tags, TextWrapping wrapping = TextWrapping.Wrap)
     {
         var text = new RichText
@@ -165,16 +231,20 @@ public class SpanRendererTests
 
         public bool Whole { get; set; }
 
+        public float Above { get; set; }
+
+        public float Below { get; set; }
+
         public int Measured { get; private set; }
 
         public List<(string Words, SpanPiece Piece, RectangleF Box, Color Ink)> Drawn { get; } = new List<(string, SpanPiece, RectangleF, Color)>();
 
         public override bool KeepsWhole => Whole;
 
-        public override float Measure(IGraphics g, StringBuilder words, SpanPiece piece)
+        public override SpanSize Measure(IGraphics g, StringBuilder words, SpanPiece piece)
         {
             Measured++;
-            return (piece.StartsSpan ? Icon : 0f) + g.MeasureText(piece.Font, words, piece.Size).X;
+            return new SpanSize((piece.StartsSpan ? Icon : 0f) + g.MeasureText(piece.Font, words, piece.Size).X, Above, Below);
         }
 
         public override void Draw(IGraphics g, string words, SpanPiece piece, RectangleF box, Color ink) => Drawn.Add((words, piece, box, ink));

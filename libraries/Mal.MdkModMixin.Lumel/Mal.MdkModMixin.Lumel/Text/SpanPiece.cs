@@ -4,21 +4,17 @@ namespace Lumel.Text
     public struct SpanPiece
     {
         /// <summary>
-        ///     Creates a piece of a span of <paramref name="className" /> whose words would be in <paramref name="font" /> at
-        ///     <paramref name="size" />, which starts the span where <paramref name="startsSpan" /> is true and ends it where
-        ///     <paramref name="endsSpan" /> is true.
+        ///     Creates a piece of a span whose words would be in <paramref name="font" /> at <paramref name="size" />, which
+        ///     starts the span where <paramref name="startsSpan" /> is true and ends it where <paramref name="endsSpan" /> is
+        ///     true.
         /// </summary>
-        public SpanPiece(string className, string font, float size, bool startsSpan, bool endsSpan)
+        public SpanPiece(string font, float size, bool startsSpan, bool endsSpan)
         {
-            Class = className;
             Font = font;
             Size = size;
             StartsSpan = startsSpan;
             EndsSpan = endsSpan;
         }
-
-        /// <summary>Gets the class of the span, or null for code.</summary>
-        public string Class { get; }
 
         /// <summary>Gets the font the words would be drawn in.</summary>
         public string Font { get; }

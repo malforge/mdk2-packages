@@ -19,14 +19,16 @@ namespace Lumel.Text
         public virtual bool KeepsWhole => false;
 
         /// <summary>
-        ///     Returns the width, in UI units, that <paramref name="words" /> take when drawn as <paramref name="piece" />,
-        ///     everything drawn beside them included.
+        ///     Returns the room <paramref name="words" /> take when drawn as <paramref name="piece" />, everything drawn
+        ///     beside them included: its width, and how far it reaches above and below the line, which the line makes room
+        ///     for.
         /// </summary>
-        public abstract float Measure(IGraphics g, StringBuilder words, SpanPiece piece);
+        public abstract SpanSize Measure(IGraphics g, StringBuilder words, SpanPiece piece);
 
         /// <summary>
         ///     Draws <paramref name="words" /> as <paramref name="piece" /> in <paramref name="box" />, as wide as
-        ///     <see cref="Measure" /> returned and as tall as a line of the piece's size, where <paramref name="ink" /> is the
+        ///     <see cref="Measure" /> returned and as tall as a line of the piece's size, with the room it reaches above and
+        ///     below kept clear, where <paramref name="ink" /> is the
         ///     color the words would have.
         /// </summary>
         public abstract void Draw(IGraphics g, string words, SpanPiece piece, RectangleF box, Color ink);

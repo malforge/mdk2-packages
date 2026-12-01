@@ -67,7 +67,8 @@ namespace Lumel.Text
                 return new Document(blocks);
 
             var lines = source.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-            Read(lines, 0, lines.Length, blocks, false, 0, Pairs(lines), spanClasses);            return new Document(blocks);
+            Read(lines, 0, lines.Length, blocks, false, 0, Pairs(lines), spanClasses);
+            return new Document(blocks);
         }
 
         /// <summary>
