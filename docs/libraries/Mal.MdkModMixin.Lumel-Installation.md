@@ -50,9 +50,9 @@ dotnet add package Mal.MdkModMixin.Lumel
 Add this to your `.csproj` file:
 
 ```xml
-<PackageReference Include="Mal.MdkModMixin.Lumel" Version="1.0.0-beta.16" />
+<PackageReference Include="Mal.MdkModMixin.Lumel" Version="1.0.0-beta.17" />
 ```
 
 ---
 
-*Installation instructions auto-generated. Last updated: 2026-12-01*
+*Installation instructions auto-generated. Last updated: 2026-12-03*

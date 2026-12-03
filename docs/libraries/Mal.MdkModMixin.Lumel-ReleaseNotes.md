@@ -1,6 +1,11 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.17
+  SplitButton: a button in two parts in one frame, its main part the button itself and End a button of its own
+  at the right end past a divider, each with its own command, tip and focus, lit on its own. With End hidden it is a
+  plain button. SplitButtonLook sets EndStyle, DividerColor and DividerThickness; GameTheme.SplitButton and
+  GameTheme.SplitButtonEnd are its defaults.
 - 1.0.0-beta.16
   A search box makes room for its cross only while the cross shows: at its own width it is as wide as its hint while
   empty, and given its width its field runs across the box until the cross comes.
@@ -62,4 +67,4 @@
 
 ---
 
-*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-01*
+*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-03*
