@@ -472,6 +472,21 @@ namespace Lumel.Styling
             Dragging = { NeedleColor = Color.White }
         };
 
+        /// <summary>The style for the end part of a split button: a button's look, with room for a mark.</summary>
+        public static readonly IStyle<Button> SplitButtonEnd = new ButtonStyle(Button)
+        {
+            Base = { Padding = new Thickness(8f) }
+        };
+
+        /// <summary>
+        ///     The style for a split button: a button's look, with its end part lit on its own and a divider in the color of
+        ///     its edge.
+        /// </summary>
+        public static readonly IStyle<SplitButton> SplitButton = new SplitButtonStyle(Button)
+        {
+            Base = { EndStyle = SplitButtonEnd, DividerColor = GameColors.ControlEdge, DividerThickness = 1f }
+        };
+
         /// <summary>The style for the field of a search box: a text box's words, caret, selection and hint, on no plate of its own.</summary>
         public static readonly IStyle<TextBox> SearchBoxField = new TextBoxStyle
         {
@@ -560,7 +575,8 @@ namespace Lumel.Styling
             Dial,
             DropDown,
             ComboBox,
-            SearchBox
+            SearchBox,
+            SplitButton
         };
     }
 }
