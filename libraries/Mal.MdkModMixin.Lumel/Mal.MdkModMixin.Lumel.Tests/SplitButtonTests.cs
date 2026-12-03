@@ -2,6 +2,7 @@ using Lumel.Controls;
 using Lumel.Input;
 using Lumel.Layout;
 using Lumel.Styling;
+using Lumel.Text;
 using VRage.Input;
 using VRageMath;
 using Xunit;
@@ -124,6 +125,25 @@ public class SplitButtonTests
         Assert.Same(split, split.HitTest(new Vector2(split.Bounds.X + split.Bounds.Width - 2f, spot.Y)));
         Press(input, new Vector2(split.Bounds.X + split.Bounds.Width - 2f, spot.Y));
         Assert.Equal(0, aside);
+    }
+
+    /// <summary>Content given to a hidden end part, in a split button already laid out, is measured and drawn once the end part shows.</summary>
+    [Fact]
+    public void ContentGivenToAHiddenEndPartShowsWithIt()
+    {
+        var split = new SplitButton { Text = "Thrust" };
+        split.End.IsVisible = false;
+        var easel = new Easel(new HStack { Children = { split } }, Wide, High);
+        easel.Draw(Wide, High);
+
+        var mark = new Label { Text = "Source" };
+        split.End.Content = mark;
+        split.End.IsVisible = true;
+        easel.Draw(Wide, High);
+
+        Assert.True(mark.Bounds.Width > 0f, $"the mark is {mark.Bounds.Width} wide");
+        Assert.True(split.End.Bounds.Width >= mark.Bounds.Width);
+        Assert.Contains(easel.Written, c => c.Text == "Source");
     }
 
     static InputRoot Laid(Element split)

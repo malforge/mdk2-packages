@@ -99,9 +99,7 @@ namespace Lumel.Controls
         /// <remarks>As wide as a button holding its content, and the end part's width while the end part shows.</remarks>
         protected override Vector2 MeasureContent(IGraphics g, Vector2 available)
         {
-            if (!_end.IsVisible)
-                return base.MeasureContent(g, available);
-
+            // Measured while hidden too, which settles it, so a later change to it reaches this split button.
             var inset = Inset;
             _end.Measure(g, new Vector2(available.X, available.Y + inset.Vertical));
             var end = _end.DesiredSize;

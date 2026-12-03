@@ -1,3 +1,6 @@
+- 1.0.0-beta.18
+  A split button lays out its end part again when content is given to the end part or the end part is shown, after
+  the split button was laid out with the end part hidden.
 - 1.0.0-beta.17
   SplitButton: a button in two parts in one frame, its main part the button itself and End a button of its own
   at the right end past a divider, each with its own command, tip and focus, lit on its own. With End hidden it is a
