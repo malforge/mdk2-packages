@@ -4,9 +4,6 @@ Gives your mod's blocks values, actions and signals in [Sprocket Automation](htt
 editor, where players' programs use them in Sprocket's own words. Your mod talks to Sprocket through mod messages, so
 it needs no dependency on Sprocket: when Sprocket isn't loaded, nothing happens.
 
-**For now, the API is only in [Sprocket Automation (Bleeding Edge)](https://steamcommunity.com/sharedfiles/filedetails/?id=3807234771).** The stable Sprocket Automation gets it in
-a later update, so test with Bleeding Edge until then.
-
 The full guide, with a worked example, recipes and a reference: [Sprocket Mod API](https://malforge.github.io/spaceengineers/sprocket/).
 
 ## Quickstart
