@@ -1,7 +1,7 @@
 # Mal.MdkModMixin.SprocketModSupport
 
 > [!NOTE]
-> **Version:** 1.0.0-beta.2  
+> **Version:** 1.0.0-beta.3  
 > **Authors:** Malware  
 > **Package:** `Mal.MdkModMixin.SprocketModSupport`
 > 
