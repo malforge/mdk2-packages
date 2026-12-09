@@ -1,7 +1,7 @@
 # Mal.MdkModMixin.Lumel
 
 > [!NOTE]
-> **Version:** 1.0.0-beta.18  
+> **Version:** 1.0.0-beta.19  
 > **Authors:** Malware  
 > **Package:** `Mal.MdkModMixin.Lumel`
 > 
@@ -138,4 +138,4 @@ your screens.
 
 ---
 
-*Documentation auto-generated from package metadata. Last updated: 2026-12-03*
+*Documentation auto-generated from package metadata. Last updated: 2026-12-09*
