@@ -552,6 +552,65 @@ public class CodexTipTests
     ///     A workspace whose one window fills the area, holding an element at a given place with a codex tip, and
     ///     optionally a second element below it with a tip of its own.
     /// </summary>
+    /// <summary>A tip passes over a side with room that would cover an open popup, for the next side with room.</summary>
+    [Fact]
+    public void TheTipTakesTheFirstSideThatCoversNoOpenPopup()
+    {
+        var scene = new Scene(400f, 300f);
+        OpenPopup(scene, 500f, 250f, 400f, 200f);
+
+        scene.Frame(0, On(scene.Anchor));
+
+        Assert.Equal(TipSide.Left, scene.Tip.Side);
+        Assert.Equal(scene.Anchor.Bounds.X, scene.Tip.Bounds.X + scene.Tip.Bounds.Width, 1);
+    }
+
+    /// <summary>Where every side with room covers an open popup, the tip takes the side that covers least.</summary>
+    [Fact]
+    public void WhereEverySideCoversAPopupTheTipTakesTheSideCoveringLeast()
+    {
+        var scene = new Scene(400f, 300f);
+        OpenPopup(scene, 500f, 200f, 400f, 300f);
+        OpenPopup(scene, 0f, 200f, 400f, 300f);
+        OpenPopup(scene, 400f, 340f, 60f, 100f);
+
+        scene.Frame(0, On(scene.Anchor));
+
+        Assert.Equal(TipSide.Above, scene.Tip.Side);
+    }
+
+    /// <summary>The window the element is in is no popup for its tip to avoid, though the tip overlaps it.</summary>
+    [Fact]
+    public void TheTipIgnoresThePopupItsElementIsIn()
+    {
+        var anchor = new VStack { Placement = FixedSize.Size(100f, 40f) };
+        var codex = new Codex();
+        var tip = new CodexTip(codex, new Tip("A few words about it.")) { Style = Bare, Placement = FixedSize.Width(Wide) };
+        anchor.Tip = tip;
+        var workspace = new Workspace();
+        workspace.Open(new Window { Style = Showing.Bare, Placement = FixedSize.Size(Area.Width, Area.Height), Content = new VStack() });
+        var menu = new Popup { Style = new PopupStyle(), Placement = FixedSize.Size(600f, 300f), Content = anchor };
+        menu.OpenAt(workspace.Windows, new Vector2(100f, 100f));
+
+        Draw(workspace, -1000, new Vector2(float.NegativeInfinity));
+        Draw(workspace, 0, On(anchor));
+
+        Assert.True(tip.IsOpen);
+        Assert.Equal(TipSide.Right, tip.Side);
+    }
+
+    static void OpenPopup(Scene scene, float x, float y, float width, float height)
+    {
+        var popup = new Popup { Style = new PopupStyle(), Placement = FixedSize.Size(width, height) };
+        popup.OpenAt(scene.Anchor.Windows, new Vector2(x, y));
+    }
+
+    static void Draw(Workspace workspace, int now, Vector2 pointer)
+    {
+        workspace.Pointer = pointer;
+        workspace.DrawScreen(new Recording(Area) { Now = now }, Area);
+    }
+
     sealed class Scene
     {
         public Scene(float x, float y, float width = 100f, Tip? page = null, bool pair = false)

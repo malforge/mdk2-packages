@@ -1,3 +1,8 @@
+- 1.0.0-beta.19
+  A coach mark shows a close mark tucked into its top right corner, lit on hover, which dismisses it as a press on the
+  bubble does; CoachMarkLook sets CloseStyle, CloseSymbol, CloseSize, CloseSpacing and CloseInset, and
+  GameTheme.CoachMarkClose is its default. A codex tip takes the first side with room that covers no open popup, or where every side covers one, the
+  side that covers least.
 - 1.0.0-beta.18
   A split button lays out its end part again when content is given to the end part or the end part is shown, after
   the split button was laid out with the end part hidden.

@@ -291,13 +291,24 @@ namespace Lumel.Styling
             Base = { Padding = new Thickness(8f), Shadow = ShortShadow }
         };
 
+        /// <summary>The style for a coach mark's close mark: a cross in faint ink, lit on hover.</summary>
+        public static readonly IStyle<Glyph> CoachMarkClose = new GlyphStyle(Glyph)
+        {
+            Base = { FontSize = 16f, Tint = GameColors.Faint },
+            PointerOver = { Tint = GameColors.Ink }
+        };
+
         /// <summary>
         ///     The style for a coach mark: a popup's panel edged in the accent color, its text wrapping at 320 units, with a
-        ///     tail 12 units long.
+        ///     tail 12 units long and a close mark tucked into its top right corner.
         /// </summary>
         public static readonly IStyle<CoachMark> CoachMark = new CoachMarkStyle(Popup)
         {
-            Base = { Border = GameColors.Accent, Padding = new Thickness(12f, 8f), Gap = 12f, MaxWidth = 320f }
+            Base =
+            {
+                Border = GameColors.Accent, Padding = new Thickness(12f, 8f), Gap = 12f, MaxWidth = 320f, CloseStyle = CoachMarkClose, CloseSymbol = "x",
+                CloseSize = 16f, CloseSpacing = 8f, CloseInset = 4f
+            }
         };
 
         /// <summary>

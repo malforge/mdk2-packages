@@ -5,6 +5,7 @@ using Lumel.Images;
 using Lumel.Layout;
 using Lumel.Styling;
 using Lumel.Text;
+using Lumel.Windows;
 using VRageMath;
 
 namespace Lumel
@@ -665,16 +666,65 @@ namespace Lumel
 
             if (!_sided)
             {
-                _side = to.X + size.X <= area.X + area.Width ? TipSide.Right
-                    : from.X - size.X >= area.X ? TipSide.Left
-                    : from.Y - size.Y >= area.Y ? TipSide.Above
-                    : TipSide.Below;
+                _side = ChooseSide(area, size, from, to, step, beside);
                 _sided = true;
             }
 
+            return On(_side, area, size, from, to, step);
+        }
+
+        /// <summary>
+        ///     Returns the first side with room for <paramref name="size" /> that covers no open popup, or where each side
+        ///     with room covers one, the side with room that covers least, or below where no side has room.
+        /// </summary>
+        static TipSide ChooseSide(RectangleF area, Vector2 size, Vector2 from, Vector2 to, float step, Element beside)
+        {
+            var best = TipSide.Below;
+            var least = float.PositiveInfinity;
+            for (var side = TipSide.Right; side <= TipSide.Below; side++)
+            {
+                if (!HasRoom(side, area, size, from, to))
+                    continue;
+
+                var covered = Covered(On(side, area, size, from, to, step), beside);
+                if (covered <= 0f)
+                    return side;
+
+                if (covered < least)
+                {
+                    least = covered;
+                    best = side;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Returns true if <paramref name="area" /> has room for <paramref name="size" /> on <paramref name="side" /> of the element.</summary>
+        static bool HasRoom(TipSide side, RectangleF area, Vector2 size, Vector2 from, Vector2 to)
+        {
+            switch (side)
+            {
+                case TipSide.Right:
+                    return to.X + size.X <= area.X + area.Width;
+                case TipSide.Left:
+                    return from.X - size.X >= area.X;
+                case TipSide.Above:
+                    return from.Y - size.Y >= area.Y;
+                default:
+                    return to.Y + size.Y <= area.Y + area.Height;
+            }
+        }
+
+        /// <summary>
+        ///     Returns the bounds of the tip for <paramref name="size" /> on <paramref name="side" /> of the element
+        ///     between <paramref name="from" /> and <paramref name="to" />, inside <paramref name="area" />.
+        /// </summary>
+        static RectangleF On(TipSide side, RectangleF area, Vector2 size, Vector2 from, Vector2 to, float step)
+        {
             float x;
             float y;
-            switch (_side)
+            switch (side)
             {
                 case TipSide.Right:
                     x = to.X;
@@ -697,6 +747,49 @@ namespace Lumel
             x = Math.Max(area.X, Math.Min(x, area.X + area.Width - size.X));
             y = Math.Max(area.Y, Math.Min(y, area.Y + area.Height - size.Y));
             return new RectangleF(x, y, size.X, size.Y);
+        }
+
+        /// <summary>
+        ///     Returns the area of <paramref name="tip" /> that covers popups open on the layer of
+        ///     <paramref name="beside" />, other than the one <paramref name="beside" /> is in.
+        /// </summary>
+        static float Covered(RectangleF tip, Element beside)
+        {
+            var layer = beside.Windows;
+            if (layer == null)
+                return 0f;
+
+            var home = WindowOf(beside);
+            var covered = 0f;
+            for (var i = 0; i < layer.Count; i++)
+            {
+                var popup = layer[i] as Popup;
+                if (popup == null || popup == home)
+                    continue;
+
+                var bounds = popup.Bounds;
+                var from = popup.ToScreen(new Vector2(bounds.X, bounds.Y));
+                var to = popup.ToScreen(new Vector2(bounds.X + bounds.Width, bounds.Y + bounds.Height));
+                var wide = Math.Min(tip.X + tip.Width, to.X) - Math.Max(tip.X, from.X);
+                var tall = Math.Min(tip.Y + tip.Height, to.Y) - Math.Max(tip.Y, from.Y);
+                if (wide > 0f && tall > 0f)
+                    covered += wide * tall;
+            }
+
+            return covered;
+        }
+
+        /// <summary>Returns the window <paramref name="element" /> is in, or null if it is in none.</summary>
+        static Window WindowOf(Element element)
+        {
+            for (var at = element; at != null; at = at.Parent)
+            {
+                var window = at as Window;
+                if (window != null)
+                    return window;
+            }
+
+            return null;
         }
 
         /// <summary>

@@ -1,5 +1,6 @@
 using System;
 using Lumel.Drawing;
+using Lumel.Images;
 using Lumel.Input;
 using Lumel.Styling;
 using Lumel.Text;
@@ -8,8 +9,9 @@ using VRageMath;
 namespace Lumel.Windows
 {
     /// <summary>
-    ///     A bubble of text that hangs from an element to point something out, with a tail aimed at it, which the player
-    ///     dismisses with a press on it, or where <see cref="DismissesOnPressOutside" /> is set, anywhere else.
+    ///     A bubble of text that hangs from an element to point something out, with a tail aimed at it and a close mark
+    ///     tucked into its top right corner, which the player dismisses with a press on it, or where
+    ///     <see cref="DismissesOnPressOutside" /> is set, anywhere else.
     /// </summary>
     /// <remarks>
     ///     It closes without being dismissed when its anchor is no longer shown. Keys and Escape go to the window
@@ -22,7 +24,11 @@ namespace Lumel.Windows
         const float SquareToTail = 1.41421356f;
 
         readonly RichText _body = new RichText();
+        readonly Glyph _close;
         float _maxWidth = float.PositiveInfinity;
+        float _closeSize;
+        float _closeSpacing;
+        float _closeInset;
 
         /// <summary>Creates a coach mark saying <paramref name="markdown" />, written in markdown-lite.</summary>
         public CoachMark(string markdown) : this(Markdown.Parse(markdown ?? ""))
@@ -34,6 +40,8 @@ namespace Lumel.Windows
         {
             _body.Document = document;
             Content = _body;
+            _close = new Glyph { Command = new RelayCommand(Dismiss) };
+            AddPart(_close);
         }
 
         /// <summary>
@@ -71,6 +79,18 @@ namespace Lumel.Windows
         /// <summary>Gets the style of the coach mark's text, or null to use the default from the host's theme.</summary>
         /// <remarks>Set by this coach mark's looks.</remarks>
         public IStyle<RichText> BodyStyle { get; private set; }
+
+        /// <summary>Gets the width and height of the close mark in UI units, or 0 where it has none.</summary>
+        /// <remarks>Set by this coach mark's looks.</remarks>
+        public float CloseSize => _closeSize;
+
+        /// <summary>Gets the distance from the coach mark's top and right edges to its close mark, in UI units.</summary>
+        /// <remarks>Set by this coach mark's looks.</remarks>
+        public float CloseInset => _closeInset;
+
+        /// <summary>Gets the least space between the text and the close mark, in UI units.</summary>
+        /// <remarks>Set by this coach mark's looks.</remarks>
+        public float CloseSpacing => _closeSpacing;
 
         /// <summary>Whether a press anywhere off the coach mark dismisses it; false by default.</summary>
         public bool DismissesOnPressOutside { get; set; }
@@ -128,21 +148,60 @@ namespace Lumel.Windows
             var mark = (CoachMarkLook)look;
             BodyStyle = mark.BodyStyle;
             _body.Style = BodyStyle;
+            _close.Style = mark.CloseStyle;
+            _close.Symbol = mark.CloseSymbol;
+            _close.IsVisible = mark.CloseSymbol != null && (mark.CloseSize ?? 0f) > 0f;
 
             var maxWidth = mark.MaxWidth ?? float.PositiveInfinity;
-            if (maxWidth == _maxWidth)
+            var closeSize = _close.IsVisible ? mark.CloseSize ?? 0f : 0f;
+            var closeSpacing = mark.CloseSpacing ?? 0f;
+            var closeInset = mark.CloseInset ?? 0f;
+            if (maxWidth == _maxWidth && closeSize == _closeSize && closeSpacing == _closeSpacing && closeInset == _closeInset)
                 return;
 
             _maxWidth = maxWidth;
+            _closeSize = closeSize;
+            _closeSpacing = closeSpacing;
+            _closeInset = closeInset;
             InvalidateMeasure();
         }
 
         /// <inheritdoc />
-        /// <remarks>Never wider than <see cref="MaxWidth" />, padding included.</remarks>
+        /// <remarks>
+        ///     Its text, kept clear of the close mark, never wider than <see cref="MaxWidth" />, padding included, and tall
+        ///     enough for the close mark.
+        /// </remarks>
         protected override Vector2 MeasureContent(IGraphics g, Vector2 available)
         {
+            var aside = Aside();
+            _close.Measure(g, new Vector2(_closeSize, _closeSize));
             var widest = Math.Max(0f, _maxWidth - Padding.Horizontal);
-            return base.MeasureContent(g, new Vector2(Math.Min(available.X, widest), available.Y));
+            var text = base.MeasureContent(g, new Vector2(Math.Max(0f, Math.Min(available.X, widest) - aside), available.Y));
+            var below = _close.IsVisible ? _closeInset + _closeSize - Padding.Top : 0f;
+            return new Vector2(text.X + aside, Math.Max(text.Y, below));
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        ///     Lays the text across what the close mark leaves, and the close mark in the top right corner,
+        ///     <see cref="CloseInset" /> in from the edges.
+        /// </remarks>
+        protected override void ArrangeContent(RectangleF bounds)
+        {
+            var aside = Aside();
+            base.ArrangeContent(new RectangleF(bounds.X, bounds.Y, Math.Max(0f, bounds.Width - aside), bounds.Height));
+            var box = Bounds;
+            _close.Arrange(new RectangleF(box.X + box.Width - _closeInset - _closeSize, box.Y + _closeInset, _closeSize, _closeSize));
+        }
+
+        /// <inheritdoc />
+        /// <remarks>The close mark takes a press on it; a press anywhere else reaches what the text holds there, or the coach mark.</remarks>
+        protected override Element HitTestContent(Vector2 point)
+        {
+            if (_close.IsVisible && _close.Holds(point))
+                return _close.HitTest(point);
+
+            return base.HitTestContent(point);
         }
 
         /// <summary>
@@ -199,6 +258,17 @@ namespace Lumel.Windows
             }
 
             base.DrawContent(g);
+            if (_close.IsVisible)
+                _close.Draw(g);
+        }
+
+        /// <summary>
+        ///     Returns the width the close mark takes from the text's room at the right, past the right padding, its
+        ///     spacing included, or 0 where it has none.
+        /// </summary>
+        float Aside()
+        {
+            return _close.IsVisible ? Math.Max(0f, _closeInset + _closeSize + _closeSpacing - Padding.Right) : 0f;
         }
 
         /// <summary>

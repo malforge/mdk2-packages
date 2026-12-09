@@ -173,6 +173,64 @@ public class CoachMarkTests
         Assert.Equal(new[] { "closed" }, scene.Heard);
     }
 
+    /// <summary>
+    ///     The theme's coach mark shows a close mark tucked into its top right corner, its inset in from the edges, with
+    ///     its text wrapping short of it.
+    /// </summary>
+    [Fact]
+    public void ItsCloseMarkSitsInItsTopRightCorner()
+    {
+        var scene = new Scene(text: string.Join(" ", Enumerable.Repeat("Words that run on.", 20)));
+        scene.Workspace.DrawScreen(new Recording(Area), Area);
+
+        var bubble = scene.Mark.Bounds;
+        var close = CloseOf(scene.Mark).Bounds;
+        var text = scene.Mark.Body.Bounds;
+        Assert.Equal(16f, close.Width);
+        Assert.Equal(4f, scene.Mark.CloseInset);
+        Assert.Equal(bubble.X + bubble.Width - 4f, close.X + close.Width, 1);
+        Assert.Equal(bubble.Y + 4f, close.Y, 1);
+        Assert.True(text.X + text.Width <= close.X - scene.Mark.CloseSpacing + 0.5f, $"the text runs to {text.X + text.Width}, the close mark starts at {close.X}");
+    }
+
+    /// <summary>A press on the close mark dismisses the coach mark, raising Dismissed once it has closed.</summary>
+    [Fact]
+    public void APressOnItsCloseMarkDismissesIt()
+    {
+        var scene = new Scene();
+        scene.Workspace.DrawScreen(new Recording(Area), Area);
+        var close = CloseOf(scene.Mark);
+
+        Assert.Same(close, scene.Workspace.HitTest(Middle(close.Bounds)));
+        scene.Press(Middle(close.Bounds));
+
+        Assert.False(scene.Mark.IsOpen);
+        Assert.Equal(new[] { "closed", "dismissed" }, scene.Heard);
+    }
+
+    /// <summary>A coach mark whose look gives no close symbol shows no close mark and keeps no room for one.</summary>
+    [Fact]
+    public void WithNoCloseSymbolItShowsNoCloseMark()
+    {
+        var scene = new Scene(mark => mark.Style = new CoachMarkStyle { Base = { Padding = new Thickness(12f, 8f), MaxWidth = 320f } });
+        scene.Workspace.DrawScreen(new Recording(Area), Area);
+
+        Assert.False(CloseOf(scene.Mark).IsVisible);
+        Assert.Equal(0f, scene.Mark.CloseSize);
+        Assert.Equal(scene.Mark.Body.DesiredSize.X + scene.Mark.Padding.Horizontal, scene.Mark.DesiredSize.X, 1);
+    }
+
+    static Images.Glyph CloseOf(CoachMark mark)
+    {
+        for (var i = 0; i < mark.VisualChildCount; i++)
+        {
+            if (mark.GetVisualChild(i) is Images.Glyph glyph)
+                return glyph;
+        }
+
+        throw new InvalidOperationException("The coach mark has no close mark.");
+    }
+
     static bool Near(float a, float b) => Math.Abs(a - b) < 0.5f;
 
     static Vector2 Middle(RectangleF bounds) => new Vector2(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
