@@ -1,6 +1,20 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.21
+  VirtualList<TKey, TRow>: a column of rows, one per key, that holds rows only for the keys in view of the scroll views
+  above it and reuses them as it scrolls, in a scroll view of its own or in a column with other things. Rows may
+  differ in height: each is measured when it first comes into view and kept by its key, keys never seen count at the
+  average, and rows above the view that turn out other than estimated move the scroll view by as much, so what is in
+  view stays still. Show(keys) sets the keys, FnMakeRow makes a row and FnShowRow fills one for a key; a row holding
+  keyboard focus, the pointer resting on it or a press under way keeps its key out of view; a row's placement may fix
+  its height, and one fixing its width is refused. Showing, scrolling, drawing and hit testing cost what the rows in view
+  cost, measured to a million keys. Element.VisibleArea returns what the clips above an element leave visible, and
+  IsArrangeValid whether it is arranged; a host lays out again, up to MostLayoutPasses times a frame, while arranging
+  leaves something to lay out. An element with Advances set has Advance called on every frame drawn, whether it is
+  drawn or culled, and a reveal opens and closes by it, so one scrolled out of view still moves what is in view.
+  A workspace lays out before it looks up what the pointer rests on, so after a scroll the element lit is the one the
+  frame draws under the pointer. Element.IsPointerCaptured says whether a press that began on it is under way.
 - 1.0.0-beta.20
   Inside a clip, an element whose bounds lie wholly outside it is not drawn, its children included, so a long list in
   a scroll view draws only the rows in view. IGraphics.IsClippedAway answers whether a rectangle, under the transforms
