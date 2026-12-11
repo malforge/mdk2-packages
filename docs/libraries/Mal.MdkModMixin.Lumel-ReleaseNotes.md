@@ -1,6 +1,10 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.20
+  Inside a clip, an element whose bounds lie wholly outside it is not drawn, its children included, so a long list in
+  a scroll view draws only the rows in view. IGraphics.IsClippedAway answers whether a rectangle, under the transforms
+  in force, lies wholly outside the clip; an IGraphics of a mod's own needs it.
 - 1.0.0-beta.19
   A coach mark shows a close mark tucked into its top right corner, lit on hover, which dismisses it as a press on the
   bubble does; CoachMarkLook sets CloseStyle, CloseSymbol, CloseSize, CloseSpacing and CloseInset, and
@@ -75,4 +79,4 @@
 
 ---
 
-*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-09*
+*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-11*

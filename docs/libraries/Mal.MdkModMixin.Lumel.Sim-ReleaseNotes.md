@@ -11,4 +11,4 @@
 
 ---
 
-*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-09*
+*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-11*
