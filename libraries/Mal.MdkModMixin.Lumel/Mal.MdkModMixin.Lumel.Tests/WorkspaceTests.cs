@@ -2,9 +2,11 @@ using Lumel.Drawing;
 using Lumel.Windows;
 using Lumel.Text;
 using Lumel.Controls;
+using Lumel.Input;
 using Lumel.Layout;
 using Lumel.Screens;
 using Lumel.Styling;
+using Lumel.Viewing;
 using VRageMath;
 using Xunit;
 
@@ -271,6 +273,29 @@ public class WorkspaceTests
         Rest(workspace, button);
 
         Assert.Null(workspace.ShownTip);
+    }
+
+    /// <summary>Scrolled under a resting pointer, the next frame drawn lights what the pointer rests on in it.</summary>
+    [Fact]
+    public void ScrolledUnderARestingPointerTheNextFrameLightsWhatIsUnderIt()
+    {
+        var rows = new VStack();
+        for (var i = 0; i < 40; i++)
+            rows.Children.Add(new Button { Text = "Row " + i, Command = new RelayCommand(() => { }), Placement = FixedSize.Height(20f) });
+
+        var view = new ScrollView { Placement = FixedSize.Size(200f, 200f), Content = rows };
+        var workspace = new Workspace().With(new VStack { Children = { view } });
+        workspace.DrawScreen(new Recording(Area), Area);
+        var rested = rows.Children[2];
+        workspace.Pointer = Middle(rested);
+        workspace.DrawScreen(new Recording(Area), Area);
+        Assert.True(rested.IsPointerOver);
+
+        view.ScrollToVerticalOffset(60f);
+        workspace.DrawScreen(new Recording(Area), Area);
+
+        Assert.False(rested.IsPointerOver);
+        Assert.True(rows.Children[5].IsPointerOver);
     }
 
     static (Workspace Workspace, Button Button) Laid() => Laid(root => new Workspace().With(root));

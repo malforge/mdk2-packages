@@ -25,6 +25,7 @@ namespace Lumel
         bool _focusShown;
         bool _hidden;
         bool _pointerOver;
+        bool _pointerCaptured;
         Action<Element, int> _added;
         bool _measureDirty = true;
         Vector2 _measuredFor;
@@ -39,6 +40,11 @@ namespace Lumel
         Action<Element> _placementOfChildChanged;
         bool _creatingChildren;
         RenderTransform _transform;
+
+        // How many elements, this one included, in this subtree advance on every frame; a culled subtree is walked only
+        // where this is above nothing.
+        int _advancing;
+        bool _advances;
 
         /// <summary>
         ///     The parent element, set when this is added to another element's children; null while it has none.
@@ -290,6 +296,9 @@ namespace Lumel
         /// <summary>Whether the pointer is over this right now.</summary>
         public bool IsPointerOver => _pointerOver;
 
+        /// <summary>Gets whether a press that began on this is under way.</summary>
+        public bool IsPointerCaptured => _pointerCaptured;
+
         /// <inheritdoc />
         bool IInputTarget.IsPointerOver
         {
@@ -465,6 +474,15 @@ namespace Lumel
         /// <summary>Whether this has been measured since anything changed how big it wants to be.</summary>
         public bool IsMeasureValid => !_measureDirty;
 
+        /// <summary>Whether this has been arranged since anything changed where it or anything in it sits.</summary>
+        public bool IsArrangeValid => !_arrangeDirty;
+
+        /// <summary>
+        ///     The most times a host measures and arranges its content in one frame while arranging leaves something to lay
+        ///     out again, as a list does that measures the rows it brings into view.
+        /// </summary>
+        public const int MostLayoutPasses = 4;
+
         /// <summary>Marks this as needing to be arranged again, without its size having changed.</summary>
         public void InvalidateArrange()
         {
@@ -549,6 +567,9 @@ namespace Lumel
         /// </remarks>
         public void Draw(IGraphics g)
         {
+            if (_advancing > 0)
+                AdvanceWithin(g);
+
             if (_hidden)
                 return;
 
@@ -565,6 +586,57 @@ namespace Lumel
                 DrawBox(g);
 
             g.PopTransform();
+        }
+
+        /// <summary>
+        ///     Gets or sets whether <see cref="Advance" /> is called on every frame this or anything holding it is drawn,
+        ///     whether this itself is drawn or not.
+        /// </summary>
+        /// <remarks>For an animation that changes layout, which must go on while it is scrolled or clipped out of view.</remarks>
+        protected bool Advances
+        {
+            get { return _advances; }
+            set
+            {
+                if (_advances == value)
+                    return;
+
+                _advances = value;
+                CountAdvancing(value ? 1 : -1);
+            }
+        }
+
+        /// <summary>Steps an animation to the frame <paramref name="g" /> draws, while <see cref="Advances" /> is true.</summary>
+        /// <remarks>Called before anything is drawn, and possibly more than once a frame, so it steps by the clock.</remarks>
+        protected virtual void Advance(IGraphics g)
+        {
+        }
+
+        /// <summary>Calls <see cref="Advance" /> on every element in this subtree that advances.</summary>
+        void AdvanceWithin(IGraphics g)
+        {
+            if (_advances)
+                Advance(g);
+
+            if (_contents == null)
+                return;
+
+            for (var i = 0; i < _contents.Count; i++)
+            {
+                var child = _contents[i];
+                if (child._advancing > 0)
+                    child.AdvanceWithin(g);
+            }
+        }
+
+        /// <summary>Adds <paramref name="change" /> to the count of advancing elements of this and of every element above it.</summary>
+        void CountAdvancing(int change)
+        {
+            if (change == 0)
+                return;
+
+            for (var at = this; at != null; at = at._parent)
+                at._advancing += change;
         }
 
         /// <summary>Converts <paramref name="point" /> as drawn to the layout this was placed in.</summary>
@@ -782,6 +854,58 @@ namespace Lumel
             return Holds(Local(point));
         }
 
+        /// <summary>
+        ///     Returns the part of the layout, in this element's own coordinates, that the clips of the elements above it
+        ///     leave visible: <see cref="Unbounded" /> each way from the origin where nothing above clips.
+        /// </summary>
+        /// <remarks>Read after the elements above have been arranged, since it reads their bounds.</remarks>
+        public RectangleF VisibleArea()
+        {
+            var area = new RectangleF(-Unbounded, -Unbounded, 2f * Unbounded, 2f * Unbounded);
+
+            // From the outermost element in, since each one's render transform moves everything inside it.
+            var depth = 0;
+            for (var above = Parent; above != null; above = above.Parent)
+                depth++;
+
+            for (var level = depth; level > 0; level--)
+            {
+                var above = Parent;
+                for (var i = 1; i < level; i++)
+                    above = above.Parent;
+
+                area = above.Local(area);
+                if (above.Clips)
+                    area = Overlap(area, above.Bounds);
+            }
+
+            return Local(area);
+        }
+
+        /// <summary>Converts <paramref name="area" /> as drawn to the layout this was placed in.</summary>
+        RectangleF Local(RectangleF area)
+        {
+            if (_transform.IsIdentity)
+                return area;
+
+            var from = Local(new Vector2(area.X, area.Y));
+            var to = Local(new Vector2(area.X + area.Width, area.Y + area.Height));
+            return new RectangleF(from.X, from.Y, to.X - from.X, to.Y - from.Y);
+        }
+
+        /// <summary>Returns the overlap of two rectangles, or an empty rectangle at the first one's corner where they do not meet.</summary>
+        static RectangleF Overlap(RectangleF a, RectangleF b)
+        {
+            var left = Math.Max(a.X, b.X);
+            var top = Math.Max(a.Y, b.Y);
+            var right = Math.Min(a.X + a.Width, b.X + b.Width);
+            var bottom = Math.Min(a.Y + a.Height, b.Y + b.Height);
+            if (right < left || bottom < top)
+                return new RectangleF(a.X, a.Y, 0f, 0f);
+
+            return new RectangleF(left, top, right - left, bottom - top);
+        }
+
         /// <summary>Draws a hairline just inside <paramref name="bounds" />, as four thin rectangles.</summary>
         protected static void Outline(IGraphics g, RectangleF bounds, Color color, float thickness)
         {
@@ -922,6 +1046,7 @@ namespace Lumel
         void IInputTarget.PointerDown(Vector2 point, PointerButton button, int clickCount, bool shift, bool ctrl)
         {
             ClickCount = clickCount;
+            _pointerCaptured = true;
             OnPointerDown(point, button, clickCount, shift, ctrl);
         }
 
@@ -934,12 +1059,14 @@ namespace Lumel
         /// <inheritdoc />
         void IInputTarget.PointerUp(Vector2 point, PointerButton button)
         {
+            _pointerCaptured = false;
             OnPointerUp(point, button);
         }
 
         /// <inheritdoc />
         void IInputTarget.PointerCaptureLost()
         {
+            _pointerCaptured = false;
             OnPointerCaptureLost();
         }
 

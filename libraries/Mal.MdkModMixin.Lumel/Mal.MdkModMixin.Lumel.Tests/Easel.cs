@@ -160,8 +160,15 @@ sealed class Easel
         _device.BeginFrame();
         _graphics.Begin();
 
-        _element.Measure(_graphics, new Vector2(width, height));
-        _element.Arrange(new RectangleF(0f, 0f, width, height));
+        // As a host lays out, again while arranging leaves something to lay out.
+        for (var pass = 0; pass < Element.MostLayoutPasses; pass++)
+        {
+            _element.Measure(_graphics, new Vector2(width, height));
+            _element.Arrange(new RectangleF(0f, 0f, width, height));
+            if (_element.IsMeasureValid && _element.IsArrangeValid)
+                break;
+        }
+
         _element.Draw(_graphics);
     }
 }

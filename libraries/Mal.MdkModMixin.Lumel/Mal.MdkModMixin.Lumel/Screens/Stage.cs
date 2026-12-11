@@ -68,8 +68,14 @@ namespace Lumel.Screens
         /// <summary>Lays the content out across <paramref name="bounds" /> and draws it with <paramref name="g" />.</summary>
         public void Draw(IGraphics g, RectangleF bounds)
         {
-            _root.Measure(g, new Vector2(bounds.Width, bounds.Height));
-            _root.Arrange(bounds);
+            for (var pass = 0; pass < Element.MostLayoutPasses; pass++)
+            {
+                _root.Measure(g, new Vector2(bounds.Width, bounds.Height));
+                _root.Arrange(bounds);
+                if (_root.IsMeasureValid && _root.IsArrangeValid)
+                    break;
+            }
+
             _root.Draw(g);
         }
 

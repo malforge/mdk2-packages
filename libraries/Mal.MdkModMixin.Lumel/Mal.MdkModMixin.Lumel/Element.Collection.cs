@@ -88,6 +88,7 @@ namespace Lumel
 
                 _items.Insert(index, child);
                 child._parent = _owner;
+                _owner.CountAdvancing(child._advancing);
                 child.Rehost();
                 child.Reload();
 
@@ -149,6 +150,7 @@ namespace Lumel
 
             void Orphan(Element child, int index)
             {
+                _owner.CountAdvancing(-child._advancing);
                 child._parent = null;
                 child.Reload();
 

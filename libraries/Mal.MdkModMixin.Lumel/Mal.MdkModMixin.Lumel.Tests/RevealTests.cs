@@ -61,4 +61,63 @@ public class RevealTests
         easel.Draw(Wide, High, back + Reveal.OpenTicks);
         Assert.True(reveal.IsClosed);
     }
+
+    /// <summary>
+    ///     Opened while scrolled wholly out of view, it opens all the same, and the rows below it in view move down by
+    ///     its content; closed there, it closes.
+    /// </summary>
+    [Fact]
+    public void OutOfViewItStillOpensAndCloses()
+    {
+        Reveal reveal;
+        Label below;
+        var column = new VStack();
+        column.Children.Add(new Reveal { Content = new Label { Text = "held", Placement = FixedSize.Height(40f) } }.As(out reveal));
+        for (var i = 0; i < 40; i++)
+            column.Children.Add(new Label { Text = "Row " + i, Placement = FixedSize.Height(20f) });
+
+        column.Children.Add(new Label { Text = "Last", Placement = FixedSize.Height(20f) }.As(out below));
+        var view = new ScrollView { Content = column };
+        var easel = new Easel(view, Wide, 100f);
+        view.ScrollToVerticalOffset(float.MaxValue);
+        easel.Draw(Wide, 100f);
+        var at = below.Bounds.Y;
+        var offset = view.VerticalOffset;
+
+        reveal.IsOpen = true;
+        easel.Draw(Wide, 100f);
+        easel.Draw(Wide, 100f);
+
+        Assert.Equal(1f, reveal.Progress);
+        Assert.Equal(offset + 40f, view.VerticalOffset + (below.Bounds.Y - at), 2);
+        Assert.True(reveal.Bounds.Bottom < view.Bounds.Y);
+
+        reveal.IsOpen = false;
+        easel.Draw(Wide, 100f);
+        easel.Draw(Wide, 100f);
+
+        Assert.True(reveal.IsClosed);
+    }
+
+    /// <summary>Moved to another holder partway open and out of view there, it goes on opening.</summary>
+    [Fact]
+    public void MovedPartwayItGoesOnOpening()
+    {
+        var reveal = new Reveal { Content = new Label { Text = "held" } };
+        var first = new VStack { Children = { reveal } };
+        var second = new VStack();
+        var easel = new Easel(new VStack { Children = { first, new ScrollView { Placement = FixedSize.Height(20f), Content = second } } }, Wide, High);
+
+        reveal.IsOpen = true;
+        var start = easel.Now;
+        easel.Draw(Wide, High, start);
+        easel.Draw(Wide, High, start + 2);
+
+        first.Children.Remove(reveal);
+        second.Children.Add(new Label { Text = "Above", Placement = FixedSize.Height(400f) });
+        second.Children.Add(reveal);
+        easel.Draw(Wide, High);
+
+        Assert.Equal(1f, reveal.Progress);
+    }
 }

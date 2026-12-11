@@ -31,6 +31,7 @@ namespace Lumel.Viewing
                 _open = value;
                 _from = _progress;
                 _motion.Start();
+                Advances = true;
                 InvalidateMeasure();
             }
         }
@@ -88,18 +89,25 @@ namespace Lumel.Viewing
             return Passes && Content != null ? Content.HitTest(point) : null;
         }
 
-        /// <summary>Advances the opening or closing to this frame, then draws the visible content.</summary>
+        /// <summary>Advances the opening or closing to this frame, drawn or not, since how much is in view moves what is around it.</summary>
         /// <remarks>A step that changes how much is in view is laid out from the next frame, which it asks for.</remarks>
-        protected override void DrawContent(IGraphics g)
+        protected override void Advance(IGraphics g)
         {
             var progress = MathHelper.Lerp(_from, _open ? 1f : 0f, _motion.Progress(g));
-            if (progress != _progress)
-            {
-                _progress = progress;
-                InvalidateMeasure();
-                g.RequestFrame();
-            }
+            if (!_motion.IsRunning)
+                Advances = false;
 
+            if (progress == _progress)
+                return;
+
+            _progress = progress;
+            InvalidateMeasure();
+            g.RequestFrame();
+        }
+
+        /// <summary>Draws the visible content.</summary>
+        protected override void DrawContent(IGraphics g)
+        {
             if (IsClosed || Content == null || !Content.IsVisible)
                 return;
 

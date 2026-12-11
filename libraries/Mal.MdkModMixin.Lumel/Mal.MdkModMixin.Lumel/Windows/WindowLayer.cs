@@ -184,33 +184,13 @@ namespace Lumel.Windows
         /// </remarks>
         public void Draw(IGraphics g, RectangleF screen, RectangleF terminal)
         {
-            CloseStranded();
+            Layout(g, screen, terminal);
             foreach (var window in _open)
             {
-                var area = window.Area == ScreenArea.Terminal ? terminal : screen;
-                var sized = window.Placement as ISized;
-                var wide = sized != null && !float.IsNaN(sized.Width);
-                var tall = sized != null && !float.IsNaN(sized.Height);
-
-                var floating = window as FloatingWindow;
-                if (floating != null)
-                    ((IFloatingWindow)floating).Screen = g.ScreenBounds;
-
-                var room = window.Room(area);
-                window.Measure(g, new Vector2(wide ? sized.Width : room.X, tall ? sized.Height : room.Y));
-
                 // Painted once the window is measured, as a window works out its look, backdrop and all, at its first measure.
                 if (window.IsModal && window.Backdrop.A > 0)
                     g.Fill(screen, window.Backdrop);
 
-                var size = window.DesiredSize;
-                if (tall)
-                    size.Y = sized.Height;
-
-                if (wide)
-                    size.X = sized.Width;
-
-                window.Arrange(window.Place(area, size));
                 window.DrawBehind(g);
                 window.Draw(g);
             }
@@ -238,6 +218,45 @@ namespace Lumel.Windows
 
                 _open.RemoveAt(i);
                 TakenAway(popup, CloseReason.Closed);
+            }
+        }
+
+        /// <summary>
+        ///     Lays out every open window in the area it chose, the whole of <paramref name="screen" /> or the terminal's
+        ///     <paramref name="terminal" /> within it, as <see cref="Draw(IGraphics, RectangleF, RectangleF)" /> does
+        ///     before drawing.
+        /// </summary>
+        /// <remarks>For a host that hit tests what is laid out this frame before drawing it; costs little where nothing changed.</remarks>
+        public void Layout(IGraphics g, RectangleF screen, RectangleF terminal)
+        {
+            CloseStranded();
+            foreach (var window in _open)
+            {
+                var area = window.Area == ScreenArea.Terminal ? terminal : screen;
+                var sized = window.Placement as ISized;
+                var wide = sized != null && !float.IsNaN(sized.Width);
+                var tall = sized != null && !float.IsNaN(sized.Height);
+
+                var floating = window as FloatingWindow;
+                if (floating != null)
+                    ((IFloatingWindow)floating).Screen = g.ScreenBounds;
+
+                for (var pass = 0; pass < Element.MostLayoutPasses; pass++)
+                {
+                    var room = window.Room(area);
+                    window.Measure(g, new Vector2(wide ? sized.Width : room.X, tall ? sized.Height : room.Y));
+
+                    var size = window.DesiredSize;
+                    if (tall)
+                        size.Y = sized.Height;
+
+                    if (wide)
+                        size.X = sized.Width;
+
+                    window.Arrange(window.Place(area, size));
+                    if (window.IsMeasureValid && window.IsArrangeValid)
+                        break;
+                }
             }
         }
 

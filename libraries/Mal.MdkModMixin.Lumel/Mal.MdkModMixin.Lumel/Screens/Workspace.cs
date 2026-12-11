@@ -315,6 +315,10 @@ namespace Lumel.Screens
         {
             _windows.Tick(g.Now);
             KeepFocusShown();
+
+            // Laid out before the pointer is looked up, so what it rests on is what this frame draws under it, after a
+            // scroll as much as after a move.
+            _windows.Layout(g, screen, terminal);
             var at = TipsFollowFocus ? FocusPoint() : Pointer;
             var owner = TipOwnerAt(at);
             _tips.Update(owner, owner == null ? null : TipFor(owner, owner.TipAt(owner.FromScreen(at))), at, g.Now);
