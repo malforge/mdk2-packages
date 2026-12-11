@@ -44,6 +44,13 @@ namespace Lumel.Drawing
         void PopClip();
 
         /// <summary>
+        ///     Returns true if <paramref name="bounds" />, under every transform in force, lies wholly outside the clip in
+        ///     force, so nothing drawn within it shows.
+        /// </summary>
+        /// <remarks>Returns false while nothing clips. Asked for every element on every frame, so it must not allocate.</remarks>
+        bool IsClippedAway(RectangleF bounds);
+
+        /// <summary>
         ///     Moves and scales everything drawn and clipped until the matching <see cref="PopTransform" /> by
         ///     <paramref name="transform" /> about <paramref name="origin" />, inside any transform already in effect.
         /// </summary>

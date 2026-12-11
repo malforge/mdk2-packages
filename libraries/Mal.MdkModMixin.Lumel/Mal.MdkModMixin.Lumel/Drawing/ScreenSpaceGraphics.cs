@@ -158,6 +158,12 @@ namespace Lumel.Drawing
         }
 
         /// <inheritdoc />
+        public bool IsClippedAway(RectangleF bounds)
+        {
+            return _clip.Excludes(Transformed(bounds));
+        }
+
+        /// <inheritdoc />
         public void PushTransform(RenderTransform transform, Vector2 origin)
         {
             // Held as a scale and a move, p landing at p * scale + move, with the ones around it kept flat in a reused

@@ -541,8 +541,12 @@ namespace Lumel
 
         /// <summary>
         ///     Draws the background, then the content, with the clip applied if one was requested, all under the render
-        ///     transform.
+        ///     transform; draws nothing where its bounds lie wholly outside the clip in force.
         /// </summary>
+        /// <remarks>
+        ///     An element's bounds decide whether it is drawn: inside a clip, what it would draw past its bounds is
+        ///     drawn only while its bounds meet the clip.
+        /// </remarks>
         public void Draw(IGraphics g)
         {
             if (_hidden)
@@ -550,12 +554,16 @@ namespace Lumel
 
             if (_transform.IsIdentity)
             {
-                DrawBox(g);
+                if (!g.IsClippedAway(Bounds))
+                    DrawBox(g);
+
                 return;
             }
 
             g.PushTransform(_transform, new Vector2(Bounds.X, Bounds.Y));
-            DrawBox(g);
+            if (!g.IsClippedAway(Bounds))
+                DrawBox(g);
+
             g.PopTransform();
         }
 

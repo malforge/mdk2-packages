@@ -55,6 +55,8 @@ sealed class Counting : IGraphics
     {
     }
 
+    public bool IsClippedAway(RectangleF bounds) => false;
+
     public Vector2 ToDevicePixels(Vector2 point) => point;
 
     public Vector2 FromDevicePixels(Vector2 pixels) => pixels;

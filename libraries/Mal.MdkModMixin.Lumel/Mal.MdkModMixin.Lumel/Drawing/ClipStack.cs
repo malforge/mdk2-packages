@@ -28,6 +28,25 @@ namespace Lumel.Drawing
                 _stack.RemoveAt(_stack.Count - 1);
         }
 
+        /// <summary>
+        ///     Returns true if <paramref name="bounds" /> lies wholly outside the rectangle in force, or the rectangle in
+        ///     force is empty; false while nothing clips.
+        /// </summary>
+        public bool Excludes(RectangleF bounds)
+        {
+            if (_stack.Count == 0)
+                return false;
+
+            var clip = _stack[_stack.Count - 1];
+            if (clip.Width <= 0f || clip.Height <= 0f)
+                return true;
+
+            return bounds.X + bounds.Width <= clip.X
+                || bounds.X >= clip.X + clip.Width
+                || bounds.Y + bounds.Height <= clip.Y
+                || bounds.Y >= clip.Y + clip.Height;
+        }
+
         /// <summary>Removes every rectangle, at the start of a frame.</summary>
         public void Clear()
         {

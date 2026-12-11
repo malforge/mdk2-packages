@@ -195,7 +195,8 @@ public class SwitchTests
     public void PartwayBothWordsAreDrawnClippedToTheInside()
     {
         var control = new Switch { Style = Plain, IsOn = false };
-        var easel = new Easel(new VStack { Children = { control } }, Wide, High);
+        // In a row, at its own width: stretched across the whole easel, its words are too narrow for both to show at once.
+        var easel = new Easel(new HStack { Children = { control } }, Wide, High);
 
         control.IsOn = true;
         var start = easel.Now;
