@@ -56,6 +56,14 @@ namespace Lumel
             if (length <= 0f || length > room)
                 length = room;
 
+            var limited = child.Placement as ILimited;
+            if (limited != null)
+            {
+                var most = across ? limited.MaxWidth : limited.MaxHeight;
+                if (length > most)
+                    length = most;
+            }
+
             at = start + (room - length) * ShareBefore(child, across);
         }
 

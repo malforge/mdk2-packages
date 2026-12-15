@@ -54,11 +54,7 @@ namespace Lumel.Text
         public TextBox()
         {
             _core = new EditableTextCore(IsTextAllowed);
-            _core.Replaced += delegate
-            {
-                Remeasure();
-                OnTextChanged();
-            };
+            _core.Replaced += delegate { Remeasure(); };
             _core.Placed += InvalidateArrange;
             _core.Edited += OnEdited;
 
@@ -593,6 +589,7 @@ namespace Lumel.Text
         }
 
         /// <summary>Called when the contents of the box change, by an edit or by setting <see cref="Text" />.</summary>
+        /// <remarks>Called once an edit is complete, with the caret and selection where the edit leaves them.</remarks>
         protected virtual void OnTextChanged()
         {
         }
@@ -720,6 +717,7 @@ namespace Lumel.Text
 
         void OnEdited()
         {
+            OnTextChanged();
             Edited?.Invoke();
         }
     }

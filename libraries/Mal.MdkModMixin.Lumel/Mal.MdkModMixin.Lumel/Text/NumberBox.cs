@@ -107,7 +107,8 @@ namespace Lumel.Text
         /// </summary>
         /// <remarks>
         ///     A change shows at once, and leaves the text as it is. Throws for a format that changes the number's size, as
-        ///     a bare percent sign does, or writes no number; a percent sign in quotes is a word.
+        ///     a bare percent sign does, writes no number, or writes a number the box cannot read back, as thousands
+        ///     separators and more than 13 fixed decimals do; a percent sign in quotes is a word.
         /// </remarks>
         public string FormatString
         {
@@ -124,9 +125,14 @@ namespace Lumel.Text
                     || (int)number != 1)
                     throw new ArgumentException("A number box's format writes the number at its size, and " + value + " does not.", nameof(value));
 
+                var before = first.Substring(0, lead);
+                var after = first.Substring(first.Length - trail);
+                if (!ReadsBack(10, value, before, after) || !ReadsBack(1234, value, before, after))
+                    throw new ArgumentException("A number box reads back the numbers its format writes, and it cannot read what " + value + " writes.", nameof(value));
+
                 _format = value;
-                _before = first.Substring(0, lead);
-                _after = first.Substring(first.Length - trail);
+                _before = before;
+                _after = after;
                 Surround(_before, _after);
             }
         }
@@ -226,11 +232,31 @@ namespace Lumel.Text
         /// <summary>Returns <paramref name="number" /> as <see cref="FormatString" /> writes it, without the words around it.</summary>
         string Written(double number)
         {
-            var written = number.ToString(_format, CultureInfo.InvariantCulture);
-            if (_before.Length > 0)
-                written = written.Replace(_before, "");
+            return Written(number, _format, _before, _after);
+        }
 
-            return _after.Length > 0 ? written.Replace(_after, "") : written;
+        /// <summary>
+        ///     Returns <paramref name="number" /> as <paramref name="format" /> writes it, without <paramref name="before" />
+        ///     and <paramref name="after" />.
+        /// </summary>
+        static string Written(double number, string format, string before, string after)
+        {
+            var written = number.ToString(format, CultureInfo.InvariantCulture);
+            if (before.Length > 0)
+                written = written.Replace(before, "");
+
+            return after.Length > 0 ? written.Replace(after, "") : written;
+        }
+
+        /// <summary>
+        ///     Returns true if the whole number <paramref name="number" />, written by <paramref name="format" /> without
+        ///     <paramref name="before" /> and <paramref name="after" />, reads back as the same number.
+        /// </summary>
+        static bool ReadsBack(double number, string format, string before, string after)
+        {
+            double read;
+            return double.TryParse(Written(number, format, before, after), NumberStyles.Float, CultureInfo.InvariantCulture, out read)
+                   && read.Equals(number);
         }
 
         /// <summary>Returns how many characters <paramref name="first" /> and <paramref name="second" /> share from their start.</summary>

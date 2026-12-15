@@ -116,6 +116,49 @@ public class NumberBoxTests
         Assert.Equal("40", box.Text);
     }
 
+    /// <summary>A format that writes a number the box cannot read back, with thousands separators or fixed decimals past what a double holds, is refused.</summary>
+    [Theory]
+    [InlineData("#,##0")]
+    [InlineData("0.00000000000000")]
+    public void AFormatMustWriteWhatTheBoxReadsBack(string format)
+    {
+        var box = new NumberBox();
+
+        Assert.Throws<ArgumentException>(() => box.FormatString = format);
+    }
+
+    /// <summary>The value tells of a typed change once the edit is complete, with the caret after what was typed.</summary>
+    [Fact]
+    public void TheValueTellsOfAnEditOnceItIsComplete()
+    {
+        var (box, input) = Focused(new NumberBox());
+        input.Text('1');
+        var caret = -1;
+        box.ValueChanged += () => caret = box.CaretIndex;
+
+        input.Text('2');
+
+        Assert.Equal(2, caret);
+    }
+
+    /// <summary>A listener that sets the value as it hears of an edit leaves the box holding that value.</summary>
+    [Fact]
+    public void AListenerThatSetsTheValueKeepsIt()
+    {
+        var (box, input) = Focused(new NumberBox());
+        box.ValueChanged += () =>
+        {
+            if (box.Value > 50)
+                box.Value = 50;
+        };
+
+        input.Text('9');
+        input.Text('9');
+
+        Assert.Equal("50", box.Text);
+        Assert.Equal(50d, box.Value);
+    }
+
     /// <summary>The box is wide enough for the widest number and the words around it.</summary>
     [Fact]
     public void TheWordsWidenTheBox()

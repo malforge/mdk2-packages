@@ -1,6 +1,7 @@
 using System;
 using Lumel.Drawing;
 using Lumel.Input;
+using Lumel.Layout;
 using Lumel.Windows;
 using VRage.Input;
 using VRageMath;
@@ -521,6 +522,10 @@ namespace Lumel
                 return;
             }
 
+            var limited = _placement as ILimited;
+            if (limited != null)
+                available = Vector2.Min(available, new Vector2(limited.MaxWidth, limited.MaxHeight));
+
             var inset = Inset;
             var inner = new Vector2(
                 available.X - inset.Horizontal,
@@ -533,6 +538,8 @@ namespace Lumel
 
             var content = MeasureContent(g, inner);
             DesiredSize = new Vector2(content.X + inset.Horizontal, content.Y + inset.Vertical);
+            if (limited != null)
+                DesiredSize = Vector2.Min(DesiredSize, new Vector2(limited.MaxWidth, limited.MaxHeight));
         }
 
         /// <summary>
