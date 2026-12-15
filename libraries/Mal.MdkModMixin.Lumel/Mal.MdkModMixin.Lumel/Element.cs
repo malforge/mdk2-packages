@@ -46,6 +46,11 @@ namespace Lumel
         int _advancing;
         bool _advances;
 
+        // How many elements, this one included, in this subtree lay out by what is visible of them; a clipping element
+        // arranged to other bounds walks down only where this is above nothing.
+        int _following;
+        bool _follows;
+
         /// <summary>
         ///     The parent element, set when this is added to another element's children; null while it has none.
         /// </summary>
@@ -540,9 +545,15 @@ namespace Lumel
                 && _arrangedTo.Width == bounds.Width && _arrangedTo.Height == bounds.Height)
                 return;
 
+            var moved = _arrangedTo.X != bounds.X || _arrangedTo.Y != bounds.Y
+                        || _arrangedTo.Width != bounds.Width || _arrangedTo.Height != bounds.Height;
+
             _arrangeDirty = false;
             _arrangedTo = bounds;
             Bounds = bounds;
+
+            if (moved && _following > 0 && Clips)
+                DirtyFollowers();
 
             var inset = Inset;
             var width = bounds.Width - inset.Horizontal;
@@ -627,6 +638,51 @@ namespace Lumel
                 if (child._advancing > 0)
                     child.AdvanceWithin(g);
             }
+        }
+
+        /// <summary>
+        ///     Gets or sets whether this is arranged again whenever an element above it that clips is arranged to other
+        ///     bounds, for an element that lays out by what is visible of it.
+        /// </summary>
+        protected bool FollowsVisibleArea
+        {
+            get { return _follows; }
+            set
+            {
+                if (_follows == value)
+                    return;
+
+                _follows = value;
+                CountFollowing(value ? 1 : -1);
+            }
+        }
+
+        /// <summary>Marks every element below this that follows what is visible, and those between, to be arranged again.</summary>
+        /// <remarks>Called while this arranges, before its children are, so nothing above needs telling.</remarks>
+        void DirtyFollowers()
+        {
+            if (_contents == null)
+                return;
+
+            for (var i = 0; i < _contents.Count; i++)
+            {
+                var child = _contents[i];
+                if (child._following <= 0)
+                    continue;
+
+                child._arrangeDirty = true;
+                child.DirtyFollowers();
+            }
+        }
+
+        /// <summary>Adds <paramref name="change" /> to the count of following elements of this and of every element above it.</summary>
+        void CountFollowing(int change)
+        {
+            if (change == 0)
+                return;
+
+            for (var at = this; at != null; at = at._parent)
+                at._following += change;
         }
 
         /// <summary>Adds <paramref name="change" /> to the count of advancing elements of this and of every element above it.</summary>

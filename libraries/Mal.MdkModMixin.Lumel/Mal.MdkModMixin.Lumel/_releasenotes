@@ -1,3 +1,9 @@
+- 1.0.0-beta.22
+  A virtual list never gives a row to another key while it has the keyboard or a press, even when Show takes its key
+  away, so neither Enter nor a release reaches the new key's command; and grown taller, it fills the view to its new
+  bottom. An element with FollowsVisibleArea set is arranged again whenever an element above it that clips is arranged
+  to other bounds. A workspace ends a press on an element no longer shown without a release.
+  Popup.Edge lines a popup below or above its anchor up with the anchor's left edge (the default) or its right edge.
 - 1.0.0-beta.21
   VirtualList<TKey, TRow>: a column of rows, one per key, that holds rows only for the keys in view of the scroll views
   above it and reuses them as it scrolls, in a scroll view of its own or in a column with other things. Rows may

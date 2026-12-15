@@ -84,6 +84,13 @@ namespace Lumel.Windows
         public PopupSide Side { get; set; }
 
         /// <summary>
+        ///     Gets or sets the edge of its anchor the popup lines up with when it hangs below or above it; the left edge by
+        ///     default.
+        /// </summary>
+        /// <remarks>Either way the popup is moved in where it would run off the area.</remarks>
+        public PopupEdge Edge { get; set; }
+
+        /// <summary>
         ///     Whether the popup, when hanging below its anchor, is at least as wide as the anchor, as a drop-down's
         ///     list is at least as wide as its line.
         /// </summary>
@@ -175,7 +182,8 @@ namespace Lumel.Windows
 
         /// <summary>
         ///     Returns the bounds of the popup: below its anchor if all of it fits there, otherwise above if all of it
-        ///     fits, otherwise on the roomier side and no taller than that space, never over the anchor; beside its
+        ///     fits, otherwise on the roomier side and no taller than that space, never over the anchor, lined up with the
+        ///     anchor's edge given by <see cref="Edge" />; beside its
         ///     anchor, on the right if it fits and on the left otherwise, kept inside <paramref name="area" />; below a
         ///     line, as wide as the line if <see cref="MatchAnchorWidth" /> is set.
         /// </summary>
@@ -207,7 +215,8 @@ namespace Lumel.Windows
             }
 
             var y = over ? from.Y - Gap - size.Y : from.Y + from.Height + Gap;
-            return new RectangleF(Across(area, from.X, size.X), y, size.X, size.Y);
+            var x = Edge == PopupEdge.Right ? from.X + from.Width - size.X : from.X;
+            return new RectangleF(Across(area, x, size.X), y, size.X, size.Y);
         }
 
         /// <summary>

@@ -384,6 +384,34 @@ public class WindowLayerTests
         Assert.Equal(flush ? 200f : 40f, popup.Bounds.Width, 1);
     }
 
+    /// <summary>A popup below its anchor lines up with the edge it is given, and is moved in where that runs off the area.</summary>
+    [Theory]
+    [InlineData(PopupEdge.Left, 400f, 400f)]
+    [InlineData(PopupEdge.Right, 400f, 380f)]
+    [InlineData(PopupEdge.Right, 0f, 0f)]
+    [InlineData(PopupEdge.Left, 900f, 880f)]
+    public void APopupBelowItsAnchorLinesUpWithTheEdgeItIsGiven(PopupEdge edge, float at, float left)
+    {
+        var anchor = new Button { Text = "Gear" };
+        var popup = new Popup
+        {
+            Anchor = anchor,
+            Edge = edge,
+            Placement = FixedSize.Width(120f),
+            Content = new VStack { Children = { new Button { Text = "A" }, new Button { Text = "B" } } }
+        };
+        var screen = new VStack { Children = { anchor } };
+        var layer = new WindowLayer();
+        layer.Covers(screen);
+        screen.Measure(new Recording(Area), new Vector2(Area.Width, Area.Height));
+        anchor.Arrange(new RectangleF(at, 300f, 100f, 30f));
+
+        popup.Open();
+        layer.Draw(new Recording(Area), Area);
+
+        Assert.Equal(left, popup.Bounds.X, 1);
+    }
+
     /// <summary>A window whose style casts a shadow draws it before itself, reaching out past its edge; one whose style casts none draws nothing.</summary>
     [Theory]
     [InlineData(true)]

@@ -298,6 +298,26 @@ public class WorkspaceTests
         Assert.True(rows.Children[5].IsPointerOver);
     }
 
+    /// <summary>A press on an element hidden while it is held ends without a release, so letting go never runs its command.</summary>
+    [Fact]
+    public void APressOnAnElementHiddenWhileHeldRunsNothing()
+    {
+        var ran = 0;
+        var button = new Button { Text = "Vent", Command = new RelayCommand(() => ran++), Placement = FixedSize.Size(100f, 40f) };
+        var workspace = new Workspace().With(new VStack { Children = { button } });
+        workspace.DrawScreen(new Recording(Area), Area);
+        var at = Middle(button);
+        workspace.PointerDown(at, PointerButton.Left, 1, false, false);
+        Assert.True(button.IsPointerCaptured);
+
+        button.IsVisible = false;
+        workspace.DrawScreen(new Recording(Area), Area);
+        workspace.PointerUp(at, PointerButton.Left);
+
+        Assert.False(button.IsPointerCaptured);
+        Assert.Equal(0, ran);
+    }
+
     static (Workspace Workspace, Button Button) Laid() => Laid(root => new Workspace().With(root));
 
     static (Workspace Workspace, Button Button) Laid(Func<Element, Workspace> create)

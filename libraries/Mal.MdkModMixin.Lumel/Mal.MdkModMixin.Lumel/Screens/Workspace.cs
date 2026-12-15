@@ -308,13 +308,14 @@ namespace Lumel.Screens
         /// <remarks>
         ///     Called by the game's screen on every frame it draws. Runs the countdowns due first, then takes the keyboard
         ///     from an element no longer shown, giving it to the element that opened the popup it was in where there is one,
-        ///     and opens, keeps or closes the tip by what the pointer rests on, or by what has the keyboard while
+        ///     ends a press on an element no longer shown, lays the windows out, and opens, keeps or closes the tip by what
+        ///     the pointer rests on, or by what has the keyboard while
         ///     <see cref="TipsFollowFocus" /> is set.
         /// </remarks>
         public void DrawScreen(IGraphics g, RectangleF screen, RectangleF terminal)
         {
             _windows.Tick(g.Now);
-            KeepFocusShown();
+            KeepInputShown();
 
             // Laid out before the pointer is looked up, so what it rests on is what this frame draws under it, after a
             // scroll as much as after a move.
@@ -396,7 +397,7 @@ namespace Lumel.Screens
         /// </remarks>
         public virtual bool Key(MyKeys key, bool shift, bool ctrl)
         {
-            KeepFocusShown();
+            KeepInputShown();
             Intent intent;
             var cancels = _input.Intents.TryGetValue(key, out intent) && intent == Intent.Cancel;
             if (cancels && _windows.DragDrop.IsDragging)
@@ -590,13 +591,17 @@ namespace Lumel.Screens
 
         /// <summary>
         ///     Takes the keyboard from an element no longer shown, giving it to the element that opened the popup it was in
-        ///     where there is one.
+        ///     where there is one, and ends a press on an element no longer shown without a release.
         /// </summary>
-        void KeepFocusShown()
+        void KeepInputShown()
         {
             var focused = _input.Focused;
             if (focused != null && !IsShown(focused))
                 _input.Focus(OpenerOf(focused));
+
+            var captured = _input.Captured;
+            if (captured != null && !IsShown(captured))
+                _input.ReleasePointerCapture();
         }
 
         /// <summary>Returns the middle of the element that has the keyboard, or a point outside every room if none has.</summary>

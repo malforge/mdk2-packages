@@ -46,6 +46,7 @@ namespace Lumel.Layout
         public VirtualList()
         {
             _parts = CreateChildren(Admit, null, null, null);
+            FollowsVisibleArea = true;
             _placeAt = index => HeightAt(index) + Spacing;
         }
 
@@ -419,7 +420,9 @@ namespace Lumel.Layout
         {
             for (var i = 0; i < _slots.Count; i++)
             {
-                if (!_slots[i].IsShowing)
+                // A row taken from its key while in use keeps its focus or press until that ends, and is never given
+                // another key meanwhile, where a press or Enter would reach that key's command.
+                if (!_slots[i].IsShowing && !IsInUse(_slots[i].Row))
                     return i;
             }
 

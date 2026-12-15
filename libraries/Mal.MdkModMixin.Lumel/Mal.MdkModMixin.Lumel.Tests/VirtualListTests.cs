@@ -467,6 +467,44 @@ public class VirtualListTests
         Assert.Throws<InvalidOperationException>(() => list[0]!.Placement = FixedSize.Size(100f, 28f));
     }
 
+    /// <summary>Its scroll view grown taller, alone or with the list in a column, it fills the view to its new bottom.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GrownTallerItFillsTheView(bool inColumn)
+    {
+        var list = Scene.MakeList(_ => 20f, () => { }, () => { });
+        list.Show(Enumerable.Range(0, 100).ToList());
+        var view = new ScrollView { Content = inColumn ? new VStack { Children = { new Label { Text = "Above", Placement = FixedSize.Height(20f) }, list } } : list };
+        var easel = new Easel(view, Wide, 200f);
+
+        easel.Draw(Wide, 400f);
+
+        Assert.Equal(400f, view.Bounds.Height);
+        Assert.Contains(Name(inColumn ? 18 : 19), easel.Written.Select(c => c.Text));
+    }
+
+    /// <summary>A key taken away while its row has the keyboard or a press never has that row given to another key while it does.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARowInUseIsNeverGivenAnotherKey(bool pressed)
+    {
+        var scene = new Scene(100, _ => 20f, true);
+        scene.Draw();
+        var used = scene.List[2]!;
+        if (pressed)
+            scene.Input.PointerDown(used, new Vector2(used.Bounds.X + 4f, used.Bounds.Y + 4f), PointerButton.Left, 1, false, false);
+        else
+            scene.Input.Focus(used);
+
+        scene.List.Show(Enumerable.Range(0, 100).Where(key => key != 2).ToList());
+        scene.Draw();
+
+        Assert.False(scene.List.TryGetKey(used, out _));
+        Assert.False(used.IsVisible);
+    }
+
     static string Name(int key) => "Row " + key;
 
     /// <summary>Heights from 20 to 92, in no order a list could guess.</summary>
