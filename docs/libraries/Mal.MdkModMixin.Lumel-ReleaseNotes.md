@@ -1,6 +1,12 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.24
+  A window layer lays out a window opened while the windows are laid out, as by a card loaded as a deck turns, in the
+  same frame; closes cleanly when a popup's Closed closes the window beneath it on a press outside; and closes a window
+  in the layer it was open in before opening it in another. A deck unloads a card loaded before it ever turned once
+  another card is on top. A popup a window opens as it opens keeps the keyboard. A scroll view brings something longer
+  than its view into view by its start, and stays where its start already shows.
 - 1.0.0-beta.23
   MaxSize.Width, Height and Size: a placement that lets an element be as large as it asks, up to a limit, so what
   wraps inside it wraps there; a holder that would stretch it gives it no more than the limit (ILimited).
