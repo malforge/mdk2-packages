@@ -72,4 +72,48 @@ public class MaxSizeTests
 
         Assert.Equal(Limit, panel.Bounds.Width, 1);
     }
+
+    /// <summary>Content that cannot wrap and runs wider than the limit still leaves the element no wider than it.</summary>
+    [Fact]
+    public void ContentThatCannotWrapLeavesItNoWiderThanItsLimit()
+    {
+        VStack panel;
+        var row = new HStack
+        {
+            Children =
+            {
+                new VStack
+                {
+                    Placement = MaxSize.Width(Limit),
+                    Children = { new Label { Text = "Words that run far wider than the limit on one line", TextWrapping = TextWrapping.NoWrap } }
+                }.As(out panel)
+            }
+        };
+
+        _ = new Easel(row, 1000f, 400f);
+
+        Assert.Equal(Limit, panel.DesiredSize.X, 1);
+        Assert.Equal(Limit, panel.Bounds.Width, 1);
+    }
+
+    /// <summary>A height limit holds an element taller content would stretch, in a holder that would stretch it too.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeightLimitHoldsItsHeight(bool stretched)
+    {
+        VStack panel;
+        var column = new VStack { Placement = stretched ? MaxSize.Size(Limit, 100f) : MaxSize.Height(100f), Align = stretched ? Align.FillHeight : Align.Default };
+        for (var i = 0; i < 20; i++)
+            column.Children.Add(new Label { Text = "Line" });
+
+        var row = new HStack { Children = { column.As(out panel) } };
+
+        _ = new Easel(row, 1000f, 400f);
+
+        Assert.Equal(100f, panel.DesiredSize.Y, 1);
+        Assert.Equal(100f, panel.Bounds.Height, 1);
+        if (stretched)
+            Assert.True(panel.Bounds.Width <= Limit);
+    }
 }
