@@ -1,7 +1,7 @@
 # Mal.MdkModMixin.Lumel
 
 > [!NOTE]
-> **Version:** 1.0.0-beta.22  
+> **Version:** 1.0.0-beta.23  
 > **Authors:** Malware  
 > **Package:** `Mal.MdkModMixin.Lumel`
 > 

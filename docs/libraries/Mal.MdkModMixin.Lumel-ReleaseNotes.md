@@ -1,6 +1,12 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.23
+  MaxSize.Width, Height and Size: a placement that lets an element be as large as it asks, up to a limit, so what
+  wraps inside it wraps there; a holder that would stretch it gives it no more than the limit (ILimited).
+  A number box refuses a format whose numbers it cannot read back (thousands separators, more than 13 fixed decimals),
+  and a text box calls OnTextChanged, so a number box raises ValueChanged, once an edit is complete, with the caret
+  where the edit leaves it.
 - 1.0.0-beta.22
   A virtual list never gives a row to another key while it has the keyboard or a press, even when Show takes its key
   away, so neither Enter nor a release reaches the new key's command; and grown taller, it fills the view to its new
