@@ -15,6 +15,8 @@ namespace Lumel.Windows
     public sealed partial class WindowLayer
     {
         readonly List<Window> _open = new List<Window>();
+        readonly List<Window> _walking = new List<Window>();
+        int _changes;
         readonly List<Countdown> _countdowns = new List<Countdown>();
         readonly List<Countdown> _due = new List<Countdown>();
         int _now;
@@ -105,12 +107,18 @@ namespace Lumel.Windows
         public event Action<Window> Closed;
 
         /// <summary>Puts <paramref name="window" /> on top; a window that is already open stays where it is.</summary>
+        /// <remarks>A window open in another layer is closed there first.</remarks>
         public void Open(Window window)
         {
             if (_open.Contains(window))
                 return;
 
+            var other = window.Windows;
+            if (other != null && other != this)
+                other.Close(window);
+
             _open.Add(window);
+            _changes++;
             ((ILayered)window).Layer = this;
             ((IThemed)window).UseTheme(_theme);
             ((IShown)window).IsShown = true;
@@ -143,7 +151,10 @@ namespace Lumel.Windows
         public void Close(Window window, CloseReason reason)
         {
             if (_open.Remove(window))
+            {
+                _changes++;
                 TakenAway(window, reason);
+            }
         }
 
         /// <summary>
@@ -185,8 +196,12 @@ namespace Lumel.Windows
         public void Draw(IGraphics g, RectangleF screen, RectangleF terminal)
         {
             Layout(g, screen, terminal);
-            foreach (var window in _open)
+            Walk();
+            foreach (var window in _walking)
             {
+                if (!_open.Contains(window))
+                    continue;
+
                 // Painted once the window is measured, as a window works out its look, backdrop and all, at its first measure.
                 if (window.IsModal && window.Backdrop.A > 0)
                     g.Fill(screen, window.Backdrop);
@@ -217,6 +232,7 @@ namespace Lumel.Windows
                 }
 
                 _open.RemoveAt(i);
+                _changes++;
                 TakenAway(popup, CloseReason.Closed);
             }
         }
@@ -230,33 +246,61 @@ namespace Lumel.Windows
         public void Layout(IGraphics g, RectangleF screen, RectangleF terminal)
         {
             CloseStranded();
-            foreach (var window in _open)
+
+            // A window opened or closed while the windows are measured, as by a deck turning inside one, is laid out by
+            // another walk; each walk lays out again only what changed.
+            for (var walk = 0; walk < Element.MostLayoutPasses; walk++)
             {
-                var area = window.Area == ScreenArea.Terminal ? terminal : screen;
-                var sized = window.Placement as ISized;
-                var wide = sized != null && !float.IsNaN(sized.Width);
-                var tall = sized != null && !float.IsNaN(sized.Height);
-
-                var floating = window as FloatingWindow;
-                if (floating != null)
-                    ((IFloatingWindow)floating).Screen = g.ScreenBounds;
-
-                for (var pass = 0; pass < Element.MostLayoutPasses; pass++)
+                var changes = _changes;
+                Walk();
+                foreach (var window in _walking)
                 {
-                    var room = window.Room(area);
-                    window.Measure(g, new Vector2(wide ? sized.Width : room.X, tall ? sized.Height : room.Y));
-
-                    var size = window.DesiredSize;
-                    if (tall)
-                        size.Y = sized.Height;
-
-                    if (wide)
-                        size.X = sized.Width;
-
-                    window.Arrange(window.Place(area, size));
-                    if (window.IsMeasureValid && window.IsArrangeValid)
-                        break;
+                    if (_open.Contains(window))
+                        LayOut(g, window, screen, terminal);
                 }
+
+                if (changes == _changes)
+                    break;
+            }
+        }
+
+        /// <summary>Copies the open windows into the list walked, so a window opened or closed meanwhile changes nothing it walks.</summary>
+        void Walk()
+        {
+            _walking.Clear();
+            _walking.AddRange(_open);
+        }
+
+        /// <summary>
+        ///     Lays out <paramref name="window" /> in the area it chose, the whole of <paramref name="screen" /> or the
+        ///     terminal's <paramref name="terminal" /> within it.
+        /// </summary>
+        static void LayOut(IGraphics g, Window window, RectangleF screen, RectangleF terminal)
+        {
+            var area = window.Area == ScreenArea.Terminal ? terminal : screen;
+            var sized = window.Placement as ISized;
+            var wide = sized != null && !float.IsNaN(sized.Width);
+            var tall = sized != null && !float.IsNaN(sized.Height);
+
+            var floating = window as FloatingWindow;
+            if (floating != null)
+                ((IFloatingWindow)floating).Screen = g.ScreenBounds;
+
+            for (var pass = 0; pass < Element.MostLayoutPasses; pass++)
+            {
+                var room = window.Room(area);
+                window.Measure(g, new Vector2(wide ? sized.Width : room.X, tall ? sized.Height : room.Y));
+
+                var size = window.DesiredSize;
+                if (tall)
+                    size.Y = sized.Height;
+
+                if (wide)
+                    size.X = sized.Width;
+
+                window.Arrange(window.Place(area, size));
+                if (window.IsMeasureValid && window.IsArrangeValid)
+                    break;
             }
         }
 
@@ -352,6 +396,13 @@ namespace Lumel.Windows
             var i = _open.Count - 1;
             for (; i >= 0; i--)
             {
+                // A window closing may close others with it, as a popup's Closed may close a window beneath it.
+                if (i >= _open.Count)
+                {
+                    i = _open.Count;
+                    continue;
+                }
+
                 var window = _open[i];
                 if (On(window, point) || !(window is Popup))
                     break;
@@ -368,6 +419,7 @@ namespace Lumel.Windows
                 }
 
                 _open.RemoveAt(i);
+                _changes++;
                 TakenAway(window, CloseReason.Closed);
                 closed = (Popup)window;
             }

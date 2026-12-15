@@ -87,4 +87,21 @@ public class DeckTests
         Assert.True(one.IsLoaded);
         Assert.False(two.IsLoaded);
     }
+
+    /// <summary>A card loaded before the deck ever turned is unloaded when another card is put on top.</summary>
+    [Fact]
+    public void TurningUnloadsACardLoadedBeforeAnyTurn()
+    {
+        var one = new Label { Text = "one" };
+        var two = new Label { Text = "two" };
+        var deck = new Deck { Children = { new HStack { Children = { one } }, new HStack { Children = { two } } } };
+        var workspace = new Workspace();
+        workspace.Open(Showing.Window(deck));
+        Assert.True(one.IsLoaded);
+
+        deck.Top = two.Parent;
+
+        Assert.False(one.IsLoaded);
+        Assert.True(two.IsLoaded);
+    }
 }

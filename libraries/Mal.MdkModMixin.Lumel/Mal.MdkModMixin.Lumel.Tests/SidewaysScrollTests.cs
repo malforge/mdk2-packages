@@ -169,4 +169,26 @@ public class SidewaysScrollTests
         var easel = new Easel(root, Wide, High);
         return (strip, content, easel, new InputRoot(root));
     }
+
+    /// <summary>
+    ///     Bringing a column wider than the view into view shows its start: the strip scrolls to it where its start is out
+    ///     of sight, and stays where its start shows.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 600f)]
+    [InlineData(0, 0f)]
+    public void BringingAColumnWiderThanTheViewShowsItsStart(int index, float offset)
+    {
+        var row = new HStack();
+        for (var i = 0; i < 3; i++)
+            row.Children.Add(new VStack { Placement = FixedSize.Width(600f) });
+
+        var strip = new ScrollView { Style = Barred, ScrollsHorizontally = true, ScrollsVertically = false, Placement = FixedSize.Size(Wide, High), Content = row };
+        var easel = new Easel(new VStack { Children = { strip } }, Wide, High);
+
+        strip.BringIntoView(row.Children[index]);
+        easel.Draw(Wide, High);
+
+        Assert.Equal(offset, strip.HorizontalOffset);
+    }
 }

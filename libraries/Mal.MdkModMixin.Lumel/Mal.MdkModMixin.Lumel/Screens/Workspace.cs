@@ -514,10 +514,39 @@ namespace Lumel.Screens
                 }
             }
 
+            if (FocusedAbove(window))
+                return;
+
             if (window.Focusable)
                 _input.Focus(window.FocusTarget ?? window);
             else if (window.IsModal)
                 _input.Focus(null);
+        }
+
+        /// <summary>
+        ///     Returns true if the keyboard is in a window open above <paramref name="window" />, as one it opened while
+        ///     opening, which keeps the keyboard.
+        /// </summary>
+        bool FocusedAbove(Window window)
+        {
+            var top = _input.Focused;
+            while (top?.Parent != null)
+                top = top.Parent;
+
+            var focusedIn = top as Window;
+            if (focusedIn == null || focusedIn == window)
+                return false;
+
+            for (var i = _windows.Count - 1; i >= 0; i--)
+            {
+                if (_windows[i] == window)
+                    return false;
+
+                if (_windows[i] == focusedIn)
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>Closes every open window, from the top down, telling each it closed for <paramref name="reason" />.</summary>

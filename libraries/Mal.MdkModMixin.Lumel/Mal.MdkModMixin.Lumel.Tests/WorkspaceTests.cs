@@ -345,4 +345,23 @@ public class WorkspaceTests
     {
         protected override Tip TipFor(Element owner, Tip tip) => choose(tip)!;
     }
+
+    /// <summary>A popup a focusable window opens as it opens keeps the keyboard.</summary>
+    [Fact]
+    public void APopupAWindowOpensAsItOpensKeepsTheKeyboard()
+    {
+        var area = new RectangleF(0f, 0f, 1000f, 800f);
+        var anchor = new Button { Text = "Anchor" };
+        var outer = new Window { Focusable = true, Content = new VStack { Children = { anchor } } };
+        var popup = new Popup { Anchor = anchor, Focusable = true, Content = new Label { Text = "Popup" } };
+        outer.Opened += () => popup.Open();
+        var workspace = new Workspace();
+
+        workspace.Open(outer);
+        workspace.DrawScreen(new Recording(area), area);
+
+        Assert.True(popup.IsOpen);
+        Assert.True(popup.IsFocused);
+        Assert.False(outer.IsFocused);
+    }
 }

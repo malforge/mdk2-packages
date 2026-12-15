@@ -72,17 +72,19 @@ namespace Lumel.Layout
             return top?.HitTest(point);
         }
 
-        /// <summary>Unloads the card that was on top and loads the one on top, where they differ.</summary>
+        /// <summary>
+        ///     Brings whether each card is loaded up to date once the card on top differs from the last turn, so only the
+        ///     card on top is loaded, however the others came to be loaded.
+        /// </summary>
         void Turn()
         {
             var top = Top;
             if (ReferenceEquals(top, _turnedTo))
                 return;
 
-            var covered = _turnedTo;
             _turnedTo = top;
-            Reload(covered);
-            Reload(top);
+            for (var i = 0; i < Children.Count; i++)
+                Reload(Children[i]);
         }
     }
 }

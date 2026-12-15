@@ -583,4 +583,64 @@ public class WindowLayerTests
 
     static Vector2 Middle(Element element) =>
         new Vector2(element.Bounds.X + element.Bounds.Width / 2f, element.Bounds.Y + element.Bounds.Height / 2f);
+
+    /// <summary>A window opened while the windows are laid out, as by a card loaded as a deck turns, is laid out in the same frame.</summary>
+    [Fact]
+    public void AWindowOpenedWhileTheWindowsAreLaidOutIsLaidOutToo()
+    {
+        var first = new Label { Text = "First" };
+        var second = new Label { Text = "Second" };
+        var deck = new Deck { Children = { first, second } };
+        var layer = new WindowLayer();
+        layer.Open(Showing.Window(deck));
+        layer.Draw(new Recording(Area), Area);
+        deck.Top = second;
+        var opened = Showing.Window(new Label { Text = "Opened" });
+        first.Loaded += () => layer.Open(opened);
+
+        deck.Children.Remove(second);
+        layer.Draw(new Recording(Area), Area);
+
+        Assert.True(layer.IsOpen(opened));
+        Assert.True(opened.IsMeasureValid);
+        Assert.True(opened.Bounds.Width > 0f);
+    }
+
+    /// <summary>A popup whose closing closes the window beneath it closes cleanly on a press outside both.</summary>
+    [Fact]
+    public void APopupClosingTheWindowBeneathItOnAPressOutsideClosesBoth()
+    {
+        var anchor = new Button { Text = "Anchor" };
+        var screen = new VStack { Children = { anchor } };
+        var layer = new WindowLayer();
+        layer.Covers(screen);
+        screen.Measure(new Recording(Area), new Vector2(Area.Width, Area.Height));
+        anchor.Arrange(new RectangleF(400f, 300f, 80f, 30f));
+        var beneath = Showing.Window(new Label { Text = "Beneath" });
+        var popup = new Popup { Anchor = anchor, Content = new Label { Text = "Popup" } };
+        popup.Closed += delegate { layer.Close(beneath); };
+        layer.Open(beneath);
+        popup.Open();
+        layer.Draw(new Recording(Area), Area);
+
+        Assert.True(layer.Dismiss(new Vector2(1f, 1f)));
+        Assert.Equal(0, layer.Count);
+    }
+
+    /// <summary>A window opened in a second layer is closed in the first, so closing it from the second leaves it open nowhere.</summary>
+    [Fact]
+    public void AWindowOpenedInAnotherLayerLeavesTheFirst()
+    {
+        var first = new WindowLayer();
+        var second = new WindowLayer();
+        var window = Showing.Window(new Label { Text = "Moved" });
+        first.Open(window);
+
+        second.Open(window);
+        Assert.False(first.IsOpen(window));
+        Assert.True(second.IsOpen(window));
+
+        window.Close();
+        Assert.False(second.IsOpen(window));
+    }
 }
