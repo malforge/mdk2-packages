@@ -1,3 +1,6 @@
+- 1.0.0-beta.26
+  A dialog's docs say that Escape in a workspace closes it where CancelCommand is null or cannot execute, and that
+  PerformCancel executes CancelCommand.
 - 1.0.0-beta.25
   A glyph given a new font measures its halo again, so the halo stays centered. A scroll view leaves something longer
   than its view where any of it shows, and brings it in by its start only where none of it shows. A menu's wait on an
