@@ -93,6 +93,7 @@ namespace Lumel.Images
 
                 _font = value;
                 _sizedAt = -1f;
+                _haloSizedAt = -1f;
                 InvalidateMeasure();
             }
         }

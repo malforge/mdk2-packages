@@ -99,6 +99,26 @@ public class GlyphTests
         Assert.Equal(settled, easel.Measured);
     }
 
+    /// <summary>A new font measures the halo again with the symbol, so the halo is placed by its new font's size.</summary>
+    [Fact]
+    public void ANewFontMeasuresTheHaloAgain()
+    {
+        Assert.Equal(MeasuresOnANewFont(null) + 1, MeasuresOnANewFont("o"));
+    }
+
+    /// <summary>Returns how many times text is measured as a glyph with <paramref name="halo" /> is given a new font.</summary>
+    static int MeasuresOnANewFont(string? halo)
+    {
+        var glyph = new Glyph { Symbol = "d", Style = Tool, Halo = halo, Base = { HaloSize = 64f } };
+        var easel = new Easel(new VStack { Children = { glyph } }, Wide, High);
+        var settled = easel.Measured;
+
+        glyph.Base.Font = "Monospace";
+        easel.Draw(Wide, High);
+
+        return easel.Measured - settled;
+    }
+
     /// <summary>The pointer entering and leaving measures no text.</summary>
     [Fact]
     public void ThePointerComingMeasuresNoText()
