@@ -45,9 +45,11 @@ namespace Lumel.Windows
         }
 
         /// <summary>
-        ///     Gets or sets the command that runs when Escape is pressed, closing the dialog without an answer, or null
-        ///     if the dialog cannot be closed that way.
+        ///     Gets or sets the command that runs when Escape is pressed, or null if there is none.
         /// </summary>
+        /// <remarks>
+        ///     Where it is null or cannot execute, Escape in a workspace closes the dialog as it closes any window on top.
+        /// </remarks>
         public ICommand CancelCommand
         {
             get { return _cancel; }
@@ -64,7 +66,7 @@ namespace Lumel.Windows
             return Carry(_accept);
         }
 
-        /// <summary>Closes the dialog the way Escape does and returns true if it could be closed.</summary>
+        /// <summary>Executes <see cref="CancelCommand" /> and returns true if it could execute.</summary>
         public bool PerformCancel()
         {
             return Carry(_cancel);
