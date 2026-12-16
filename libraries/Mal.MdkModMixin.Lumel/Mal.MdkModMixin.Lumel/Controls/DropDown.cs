@@ -162,6 +162,7 @@ namespace Lumel.Controls
                 {
                     _search.Edited -= Narrow;
                     _search = null;
+                    ShowEverything();
                 }
 
                 _list.Header = _search;
@@ -508,10 +509,9 @@ namespace Lumel.Controls
         /// <summary>Empties the search box and brings back what it hid.</summary>
         void EndSearch()
         {
-            if (_search == null)
-                return;
+            if (_search != null)
+                _search.Text = "";
 
-            _search.Text = "";
             ShowEverything();
         }
 

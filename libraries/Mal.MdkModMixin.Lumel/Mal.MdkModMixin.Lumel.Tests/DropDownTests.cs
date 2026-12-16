@@ -114,6 +114,25 @@ public class DropDownTests
         Assert.False(scene.Custom.IsVisible);
     }
 
+    /// <summary>Turning the search off while it has narrowed the list brings back every choice, and they stay back once the list closes.</summary>
+    [Fact]
+    public void TurningTheSearchOffBringsBackWhatItHid()
+    {
+        var scene = new Scene();
+        scene.DropDown.IsSearchable = true;
+        scene.Press(scene.DropDown);
+        scene.Type("ha");
+        Assert.False(scene.Easy.IsVisible);
+
+        scene.DropDown.IsSearchable = false;
+        Assert.True(scene.Easy.IsVisible);
+
+        scene.Hard.Menu.Close();
+        Assert.True(scene.Easy.IsVisible);
+        Assert.True(scene.Normal.IsVisible);
+        Assert.True(scene.Custom.IsVisible);
+    }
+
     /// <summary>The arrows move among the choices found while the search box holds the keyboard.</summary>
     [Fact]
     public void TheArrowsMoveAmongWhatTheSearchFound()
