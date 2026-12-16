@@ -84,6 +84,19 @@ public class SubmenuTests
         Assert.True(scene.Submenu.IsOpen);
     }
 
+    /// <summary>An item taken out of its menu while the pointer rests on it opens nothing when the wait ends.</summary>
+    [Fact]
+    public void AnItemTakenOutWhileWaitedOnOpensNothing()
+    {
+        var scene = new Scene();
+        scene.Rest(scene.Opener, 100);
+
+        scene.Menu.Items.Remove(scene.Opener);
+        scene.Frame(130);
+
+        Assert.False(scene.Submenu.IsOpen);
+    }
+
     /// <summary>The menu closing while the pointer rests on the item cancels the wait, so the submenu never opens.</summary>
     [Fact]
     public void AMenuThatClosesStopsWaiting()

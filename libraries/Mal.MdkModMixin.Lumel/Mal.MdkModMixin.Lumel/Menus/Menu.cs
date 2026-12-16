@@ -238,13 +238,16 @@ namespace Lumel.Menus
 
         /// <summary>
         ///     Opens the submenu of the item the pointer has rested on for <see cref="SubmenuDelay" />, or closes the open
-        ///     one where that item has none.
+        ///     one where that item has none; an item taken out of this menu meanwhile opens and closes nothing.
         /// </summary>
         void Rested()
         {
             var item = _waitingOn;
             _wait = null;
             _waitingOn = null;
+            if (item.Menu != this)
+                return;
+
             if (item.Submenu != null && item.IsEnabled)
                 Expand(item);
             else
