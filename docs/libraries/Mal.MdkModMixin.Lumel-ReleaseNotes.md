@@ -1,6 +1,11 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.26
+  A subtree styled before any host held it, such as the card a tab view turns to as it is built, takes the theme of
+  the host it is later put in, through elements between that were never styled.
+  A dialog's docs say that Escape in a workspace closes it where CancelCommand is null or cannot execute, and that
+  PerformCancel executes CancelCommand.
 - 1.0.0-beta.25
   A glyph given a new font measures its halo again, so the halo stays centered. A scroll view leaves something longer
   than its view where any of it shows, and brings it in by its start only where none of it shows. A menu's wait on an
