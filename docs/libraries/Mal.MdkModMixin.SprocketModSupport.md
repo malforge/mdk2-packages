@@ -49,4 +49,4 @@ a copied file does neither, so you'll have to check for new versions yourself an
 
 ---
 
-*Documentation auto-generated from package metadata. Last updated: 2026-12-15*
+*Documentation auto-generated from package metadata. Last updated: 2026-12-16*

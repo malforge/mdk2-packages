@@ -1,6 +1,11 @@
 # Release Notes - Mal.MdkModMixin.Lumel
 
 ````````text
+- 1.0.0-beta.25
+  A glyph given a new font measures its halo again, so the halo stays centered. A scroll view leaves something longer
+  than its view where any of it shows, and brings it in by its start only where none of it shows. A menu's wait on an
+  item taken out of it opens and closes nothing.
+  A drop-down whose search is turned off while it has narrowed the list brings back every choice.
 - 1.0.0-beta.24
   A window layer lays out a window opened while the windows are laid out, as by a card loaded as a deck turns, in the
   same frame; closes cleanly when a popup's Closed closes the window beneath it on a press outside; and closes a window
@@ -111,4 +116,4 @@
 
 ---
 
-*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-15*
+*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-16*

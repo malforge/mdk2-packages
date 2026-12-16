@@ -8,4 +8,4 @@
 
 ---
 
-*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-15*
+*Release notes auto-generated from `_releasenotes` file. Last updated: 2026-12-16*
