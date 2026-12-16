@@ -484,14 +484,14 @@ namespace Lumel.Viewing
         /// <summary>
         ///     Returns the offset along <paramref name="axis" /> nearest its own that shows all of something
         ///     <paramref name="length" /> long at <paramref name="at" /> in the content, or for something longer than the
-        ///     viewport, its own where that shows the start and otherwise the start.
+        ///     viewport, its own where that shows any of it and otherwise the start.
         /// </summary>
         static float Brought(ScrollAxis axis, float at, float length)
         {
             var offset = axis.Offset;
             if (length > axis.Viewport)
             {
-                if (at < offset || at >= offset + axis.Viewport)
+                if (at + length <= offset || at >= offset + axis.Viewport)
                     offset = at;
             }
             else if (at < offset)
