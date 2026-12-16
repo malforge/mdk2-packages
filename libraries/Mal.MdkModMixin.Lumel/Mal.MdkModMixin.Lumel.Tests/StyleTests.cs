@@ -283,6 +283,23 @@ public class StyleTests
         Assert.Equal(Ink, second.Background);
     }
 
+    /// <summary>
+    ///     A card a deck turns to before any host holds it looks as the theme of the host it is later put in says,
+    ///     with the deck between never styled.
+    /// </summary>
+    [Fact]
+    public void ACardStyledBeforeItsHostTakesTheHostsTheme()
+    {
+        var button = new Button { Text = "Go" };
+        var deck = new Deck { Children = { new VStack { Children = { button } } } };
+        deck.Top = deck.Children[0];
+
+        var stage = new Stage { Content = new VStack { Children = { deck } }, Theme = Theme(Light) };
+        stage.Draw(new Recording(Area), Area);
+
+        Assert.Equal(Light, button.Background);
+    }
+
     /// <summary>A control moved to another host looks as that host's theme says.</summary>
     [Fact]
     public void AMovedControlTakesItsNewHostsTheme()

@@ -362,6 +362,10 @@ namespace Lumel
         /// <summary>Marks this element and everything inside it to reapply their looks for their current host at the next measure.</summary>
         void Rehost()
         {
+            if (_contents != null)
+                for (var i = 0; i < _contents.Count; i++)
+                    _contents[i].Rehost();
+
             if (!_themeFound && !_applied)
                 return;
 
@@ -369,11 +373,6 @@ namespace Lumel
             _applied = false;
             _measureDirty = true;
             _arrangeDirty = true;
-
-            if (_contents != null)
-                for (var i = 0; i < _contents.Count; i++)
-                    _contents[i].Rehost();
-
             _parent?.InvalidateMeasure();
         }
     }
